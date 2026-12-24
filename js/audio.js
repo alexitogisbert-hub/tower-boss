@@ -22,13 +22,17 @@ export const audio = {
 const GAP = { cash: 0.045, hit: 0.05, boom: 0.08, creak: 0.28, shot: 0.07, zap: 0.1, step: 0.2, laser: 0.14, bite: 0.12, firework: 0.12, note: 0.02, heal: 0.2 };
 function tone(t, f0, f1, dur, type = 'square', g = 0.2, out = master) { const o = ac.createOscillator(), a = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); a.gain.setValueAtTime(0.0001, t); a.gain.linearRampToValueAtTime(g, t + 0.006); a.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(a).connect(out); o.start(t); o.stop(t + dur + 0.02); }
 function hiss(t, dur, freq, g = 0.3, type = 'lowpass', f1 = freq, out = master, q = 0.8) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), a = ac.createGain(); s.buffer = noise; s.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(freq, t); if (f1 !== freq) f.frequency.exponentialRampToValueAtTime(f1, t + dur); a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(f).connect(a).connect(out); s.start(t, Math.random() * 0.8); s.stop(t + dur + 0.02); }
-let combo = 0, comboT = 0;
+let combo = 0, comboT = 0, streak = 0, streakT = -99;
 const SFX = {
   cash(t) { combo = t - comboT < 0.5 ? Math.min(combo + 1, 14) : 0; comboT = t; const f = 720 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28, 31, 33][combo] / 12); tone(t, f, f, 0.09, 'triangle', 0.16); tone(t + 0.03, f * 1.5, f * 1.5, 0.08, 'sine', 0.08); },
   hit(t, v) { tone(t, 230 * v, 70, 0.1, 'square', 0.13); hiss(t, 0.07, 2400, 0.22); },
   kill(t) { tone(t, 420, 900, 0.09, 'triangle', 0.13); hiss(t, 0.1, 1200, 0.2); },
   land(t) { tone(t, 150, 42, 0.28, 'sine', 0.6); hiss(t, 0.18, 700, 0.4); tone(t + 0.05, 520, 780, 0.16, 'triangle', 0.16); tone(t + 0.12, 780, 1040, 0.2, 'triangle', 0.14); },
-  up(t) { [523, 659, 784, 1046].forEach((f, i) => tone(t + i * 0.06, f, f, 0.2, 'triangle', 0.15)); },
+  // Compra: un «pop» y dos toques de campanita. Al encadenar compras sube de tono; las grandes (v = 2) llevan una nota más
+  buy(t, v) {
+    streak = t - streakT < 9 ? Math.min(streak + 1, 7) : 0; streakT = t; const f = 523.25 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16][streak] / 12), bell = (d, k, g, l) => { tone(t + d, f * k, f * k, l, 'sine', g); tone(t + d, f * k * 3.93, f * k * 3.93, 0.06, 'sine', g * 0.3); };
+    tone(t, 360, 980, 0.05, 'sine', 0.2); bell(0.035, 1, 0.17, 0.16); bell(0.105, 1.5, 0.19, v > 1 ? 0.2 : 0.3); if (v > 1) bell(0.175, 2, 0.17, 0.36);
+  },
   fall(t) { tone(t, 700, 90, 0.7, 'sawtooth', 0.13); hiss(t, 0.5, 900, 0.3, 'lowpass', 200); },
   crash(t) { hiss(t, 0.45, 1800, 0.5, 'lowpass', 150); tone(t, 90, 30, 0.4, 'sine', 0.5); },
   thud(t) { tone(t, 120, 50, 0.14, 'sine', 0.35); hiss(t, 0.08, 800, 0.2); },

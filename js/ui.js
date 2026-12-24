@@ -72,7 +72,7 @@ export class UI {
     const d = this.save.d, cost = { up: () => upCost(k, d.lvl[k] || 0), mast: () => masterCost(k, d.mast[k] || 0), biz: () => FLOORS[k].unlock, car: () => CARRIERS[k].cost, use: () => 0 }[type]();
     if (cost > d.capital) { audio.play('deny'); shake(btn); shake($('capital')); anim($('capital'), [{ color: '#c4160d' }, { color: '#c4160d', offset: 0.6 }, {}], 600); return; } d.capital -= cost; d.spent += cost;
     if (type === 'up') d.lvl[k] = (d.lvl[k] || 0) + 1; if (type === 'mast') d.mast[k] = (d.mast[k] || 0) + 1; if (type === 'biz') d.biz.push(k); if (type === 'car') { d.owned.push(k); d.carrier = k; } if (type === 'use') d.carrier = k;
-    audio.play(type === 'use' ? 'tap' : 'up'); this.save.write(); this.menu(); this.app.refresh(type, k); this.cheer(type, k, cost);
+    if (type === 'use') audio.play('tap'); else audio.play('buy', type === 'biz' || type === 'car' ? 2 : 1); this.save.write(); this.menu(); this.app.refresh(type, k); this.cheer(type, k, cost);
   }
   // Lo comprado salta, suelta papelitos y el capital baja contando
   cheer(type, k, cost) {

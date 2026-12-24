@@ -155,8 +155,8 @@ export class Game {
   }
   buy(p) {
     this.cash -= p.cost; p.dead = true; this.fx.ring(p.x, p.z, 3.4, p.up ? '#4dff7a' : FLOORS[p.k].color, 0.5); this.fx.sparks(p.x, 0.4, p.z, 14, '#fff3a6', 7); buzz(18);
-    if (p.up) { const f = this.sim.f.filter(f => f.k === p.k && f.lvl < MAX_LVL).sort((a, b) => b.lvl - a.lvl)[0]; if (!f) return; f.lvl++; f.value += p.cost; setGeo(f.m, floorGeo(f.k, f.lvl)); f.m.material.userData.u.uFlash.value = 1; f.sq = 0.26; audio.play('up'); const t = this.tip(); this.fx.num.add(`${shortName(f.k)} NIVEL ${f.lvl}`, t[0], t[1] + 0.9, t[2], { c: '#7dff8a', s: 0.85, life: 1.3, up: 0.6 }); }
-    else { this.dropFloor(p.k, 1, p.cost); audio.play('charge'); }
+    if (p.up) { const f = this.sim.f.filter(f => f.k === p.k && f.lvl < MAX_LVL).sort((a, b) => b.lvl - a.lvl)[0]; if (!f) return; f.lvl++; f.value += p.cost; setGeo(f.m, floorGeo(f.k, f.lvl)); f.m.material.userData.u.uFlash.value = 1; f.sq = 0.26; audio.play('buy', 2); const t = this.tip(); this.fx.num.add(`${shortName(f.k)} NIVEL ${f.lvl}`, t[0], t[1] + 0.9, t[2], { c: '#7dff8a', s: 0.85, life: 1.3, up: 0.6 }); }
+    else { this.dropFloor(p.k, 1, p.cost); audio.play('buy'); }
     this.padT = Math.min(this.padT, 0.9);
   }
 
