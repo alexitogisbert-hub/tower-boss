@@ -20,7 +20,7 @@ function thumbs(renderer) {
   scene.background = new T.Color('#fff6dc'); cam.position.set(0, 3.3, 6.2); cam.lookAt(0, 0.86, 0); sun.position.set(-3, 6, 5); scene.add(new T.HemisphereLight('#ffffff', '#c79a8a', 1.9), sun); renderer.setPixelRatio(1); renderer.setSize(S * N, S * G, false); renderer.setScissorTest(true);
   const shop = k => { const m = mesh(floorGeo(k, 1)), r = mesh(roofGeo(k), true, m.material); r.position.y = 0.95; m.add(r); m.rotation.y = Math.PI / 4; return m; }, man = k => { const m = CARRIER[k]().root; m.scale.setScalar(0.72); m.rotation.y = 0.5; m.position.y = -0.2; return m; };
   K.forEach((k, i) => { const m = cfg.FLOORS[k] ? shop(k) : man(k), x = i % N * S, y = (G - 1 - (i / N | 0)) * S; scene.add(m); renderer.setViewport(x, y, S, S); renderer.setScissor(x, y, S, S); renderer.render(scene, cam); scene.remove(m); m.traverse(o => { if (o.isMesh && !o.material.userData.shared) o.material.dispose(); }); });
-  const [all, ax] = cv(S * N, S * G), [c, x] = cv(S, S); ax.drawImage(renderer.domElement, 0, 0); renderer.setScissorTest(false); K.forEach((k, i) => { x.drawImage(all, i % N * S, (i / N | 0) * S, S, S, 0, 0, S, S); out[k] = c.toDataURL(); });
+  const [all, ax] = cv(S * N, S * G), [c, x] = cv(S, S); ax.drawImage(renderer.domElement, 0, 0); renderer.setScissorTest(false); K.forEach((k, i) => { x.drawImage(all, i % N * S, (i / N | 0) * S, S, S, 0, 0, S, S); const q = x.getImageData(0, 0, S, S), v = q.data; for (let j = 0; j < v.length; j += 4) if (v[j] > 250 && Math.abs(v[j + 1] - 246) < 4 && Math.abs(v[j + 2] - 220) < 4) v[j + 3] = 0; x.putImageData(q, 0, 0); out[k] = c.toDataURL(); });
   return out;
 }
 
@@ -46,8 +46,8 @@ async function boot() {
   };
 
   /* ---- Entrada: joystick flotante o teclado ---- */
-  const stick = $('stick'), knob = stick.firstElementChild, touch = $('touch'), keys = new Set(); let pid = null, bx = 0, by = 0, kb = [0, 0, 0]; const RAD = 58;
-  const move = (x, y) => { let dx = x - bx, dy = y - by, d = Math.hypot(dx, dy); if (d > RAD) { bx += dx * (1 - RAD / d); by += dy * (1 - RAD / d); dx *= RAD / d; dy *= RAD / d; d = RAD; } stick.style.left = bx + 'px'; stick.style.top = by + 'px'; knob.style.transform = `translate(${dx}px,${dy}px)`; const m = d < 7 ? 0 : (d - 7) / (RAD - 7); game.input = { x: d ? dx / d : 0, z: d ? dy / d : 0, m: Math.min(1, m * 1.08) }; };
+  const stick = $('stick'), knob = stick.firstElementChild, touch = $('touch'), keys = new Set(); let pid = null, bx = 0, by = 0, kb = [0, 0, 0]; const RAD = 40;
+  const move = (x, y) => { let dx = x - bx, dy = y - by, d = Math.hypot(dx, dy); if (d > RAD) { bx += dx * (1 - RAD / d); by += dy * (1 - RAD / d); dx *= RAD / d; dy *= RAD / d; d = RAD; } stick.style.left = bx + 'px'; stick.style.top = by + 'px'; knob.style.transform = `translate(${dx}px,${dy}px)`; const m = d < 5 ? 0 : (d - 5) / (RAD - 5); game.input = { x: d ? dx / d : 0, z: d ? dy / d : 0, m: Math.min(1, m * 1.08) }; };
   touch.addEventListener('pointerdown', e => { if (mode === 'menu') ui.shut(); if (mode === 'game' && game.state === 'won') game.party.skip(); if (mode !== 'game' || pid !== null || game.state !== 'play') return; e.preventDefault(); audio.init(); pid = e.pointerId; try { touch.setPointerCapture(pid); } catch { /* puntero ya liberado */ } bx = e.clientX; by = e.clientY; stick.hidden = false; move(bx, by); });
   touch.addEventListener('pointermove', e => { if (e.pointerId === pid) move(e.clientX, e.clientY); });
   const up = e => { if (e && e.pointerId !== pid) return; pid = null; stick.hidden = true; game.input = { x: game.input.x, z: game.input.z, m: 0 }; };
@@ -62,7 +62,7 @@ async function boot() {
 
   /* ---- Cámara ---- */
   const cp = new T.Vector3(), look = new T.Vector3(); let D = 30, th = 0.87, aim = 0.1, yaw = 0, lx = 0, lz = 0, snap = true, shT = 0, frameM = null, hudH = 0;
-  const WIDE = 16;   // metros de plaza que se ven a lo ancho con el móvil en vertical
+  const WIDE = 13.8;   // metros de plaza que se ven a lo ancho con el móvil en vertical
   function camera(dt) {
     const asp = W / Hh, tan = Math.tan(cam.fov * Math.PI / 360), menu = mode === 'menu' || game.state === 'idle', won = game.state === 'won' && !menu; let H = game.car.top + (game.n + game.incoming.length) * 0.95 + 1.2, tD, tT, a, b;
     const land = asp > 1 && Hh <= 500; let ox = 0;
@@ -70,7 +70,7 @@ async function boot() {
       tT = 0.42; if (asp > 1 && !land) { a = b = 0.7; if (innerWidth >= 900) ox = 0.3; } else { { const p = $('menu').querySelector('.panel').getBoundingClientRect(), t = document.querySelector('header').getBoundingClientRect().bottom, gap = p.top - 34 - t; if (land) frameM = [t, Hh - 14, p.width / W]; else if (gap > 110) frameM = [t, p.top - 34, 0]; else frameM ||= [Hh * 0.13, Hh * 0.6, 0]; } a = 2 * frameM[1] / Hh - 1; b = 1 - 2 * frameM[0] / Hh; ox = frameM[2]; }
       tD = Math.max(11, H / (tan * (a / (Math.cos(tT) - a * tan * Math.sin(tT)) + b / (Math.cos(tT) + b * tan * Math.sin(tT))))); }
     else if (won) { H += 1.9; tT = 0.4; const end = !$('end').hidden; if (end && (asp < 1 || land)) H -= 1.7; a = end ? 1.15 : 0.52; b = end ? (asp < 1 || land ? 1 - 44 / Hh : 0.8) : 0.56; tD = Math.max(15, H / (tan * (a / (Math.cos(tT) - a * tan * Math.sin(tT)) + b / (Math.cos(tT) + b * tan * Math.sin(tT))))); }
-    else { const k = clamp((H - 5) / 9, 0, 1), por = asp < 1; tT = lerp(0.9, 0.72, clamp((H - 6) / 16, 0, 1)); a = lerp(0.1, 0.46, k); if (por && !hudH) hudH = $('hud').offsetHeight; b = por ? 1 - 2 * (hudH + 60) / Hh : Hh < 700 ? 0.56 : 0.64; const fit = H / (tan * (a / (Math.cos(tT) - a * tan * Math.sin(tT)) + b / (Math.cos(tT) + b * tan * Math.sin(tT)))); tD = Math.max(por ? Math.max(32, WIDE / (asp * 2 * tan)) : 25, fit); if (game.boss) tD = Math.max(tD, por ? (WIDE + 2) / (asp * 2 * tan) : 28); }
+    else { const k = clamp((H - 5) / 9, 0, 1), por = asp < 1; tT = lerp(0.9, 0.72, clamp((H - 6) / 16, 0, 1)); a = lerp(0.1, por ? 0.5 : 0.46, k); if (por && !hudH) hudH = $('hud').offsetHeight; b = por ? 1 - 2 * (hudH + 50) / Hh : Hh < 700 ? 0.56 : 0.64; const fit = H / (tan * (a / (Math.cos(tT) - a * tan * Math.sin(tT)) + b / (Math.cos(tT) + b * tan * Math.sin(tT)))); tD = Math.max(por ? Math.max(27.5, WIDE / (asp * 2 * tan)) : land ? 22 : 25, fit); if (game.boss) tD = Math.max(tD, por ? (WIDE + 2) / (asp * 2 * tan) : land ? 25 : 28); }
     const f = snap ? 1 : 1 - Math.exp(-2.6 * dt); D += (tD - D) * f; th += (tT - th) * f; aim += (a - aim) * f; yaw += ((won ? Math.sin(game.endT * 0.8) * 0.6 : 0) - yaw) * f; const tx = game.x + (menu ? 0 : clamp(game.vx * 0.22, -1.6, 1.6)), tz = game.z + (menu ? 0 : clamp(game.vz * 0.22, -1.6, 1.6)), g = snap ? 1 : 1 - Math.exp(-7 * dt); lx += (tx - lx) * g; lz += (tz - lz) * g; snap = false;
     const d = D * (1 - 0.16 * game.zoom), y = aim * d * tan / (Math.cos(th) - aim * tan * Math.sin(th)), s = game.shake * game.shake * 1.6; shT += dt * 60;
     look.set(lx + Math.sin(shT * 1.3) * s, y + Math.sin(shT * 1.7) * s, lz); look.x += ox * d * tan * asp; cp.set(look.x + Math.sin(yaw) * Math.cos(th) * d, look.y + Math.sin(th) * d, look.z + Math.cos(yaw) * Math.cos(th) * d); cam.position.copy(cp); cam.lookAt(look);

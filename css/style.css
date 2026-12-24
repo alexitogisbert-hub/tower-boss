@@ -42,8 +42,8 @@ h1, h2, .go, .alt, .cash, .cap b, .gain b, #banner b, #shout, #tabs button, .zon
 #hint svg { width: 96px; display: block; margin: 0 auto 6px; animation: dr 1.3s ease-in-out infinite; filter: drop-shadow(0 3px 0 var(--tinta)); }
 #hint span { display: inline-block; text-wrap: balance; background: var(--tinta); padding: 8px 16px; border-radius: 10px; font-size: 17px; }
 @keyframes dr { 50% { transform: translateX(16px); } 0%, 100% { transform: translateX(-16px); } }
-#stick { position: fixed; width: 124px; height: 124px; margin: -62px; border-radius: 50%; border: 4px solid rgba(255, 255, 255, .75); background: rgba(42, 26, 31, .2); pointer-events: none; }
-#stick i { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px; border-radius: 50%; background: #fff; box-shadow: 0 4px 0 rgba(42, 26, 31, .45); }
+#stick { position: fixed; width: 84px; height: 84px; margin: -42px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .5); background: rgba(42, 26, 31, .12); pointer-events: none; animation: stk .14s ease-out; } @keyframes stk { from { opacity: 0; scale: .6; } }
+#stick i { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px; border-radius: 50%; background: rgba(255, 255, 255, .82); box-shadow: 0 3px 0 rgba(42, 26, 31, .3); }
 
 /* ---- Paneles ---- */
 main { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; pointer-events: none; }
@@ -70,6 +70,15 @@ small { font-size: 13px; font-weight: 700; display: block; line-height: 1.2; }
 #tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 18px; }
 #tabs button { position: relative; height: 44px; border-radius: 11px 11px 0 0; background: #e2ab00; font-size: 14px; } #tabs button.on { background: var(--papel); }
 #tabs .dot::after { content: ""; position: absolute; right: 6px; top: 6px; width: 11px; height: 11px; border-radius: 50%; background: var(--tomate); border: 2px solid var(--papel); }
+/* Animaciones: persiana, papelitos, textos que suben, brillo de Jugar y aviso de compra posible */
+#wipe { position: fixed; left: 0; right: 0; top: 0; height: calc(100% + 40px); --w: calc(100% / 9); display: grid; place-items: center; background: linear-gradient(90deg, var(--tomate) 50%, #fff 0) 0 0 / calc(100% / 4.5) 100%; will-change: transform;
+  -webkit-mask: linear-gradient(#000, #000) 0 0 / 100% calc(100% - 39px) no-repeat, radial-gradient(ellipse 50% 40px at 50% 0, #000 97%, transparent) 0 100% / var(--w) 40px repeat-x; mask: linear-gradient(#000, #000) 0 0 / 100% calc(100% - 39px) no-repeat, radial-gradient(ellipse 50% 40px at 50% 0, #000 97%, transparent) 0 100% / var(--w) 40px repeat-x; } #wipe .logo { width: 132px; }
+.spark { position: fixed; width: 10px; height: 10px; margin: -5px; border: 1.5px solid var(--tinta); border-radius: 2px; pointer-events: none; }
+.rise { position: fixed; pointer-events: none; font: 400 20px/1 Bungee, sans-serif; color: #fff; -webkit-text-stroke: 6px var(--tinta); paint-order: stroke fill; white-space: nowrap; }
+.round, #tabs button, .alt { transition: transform .08s; } .round:active, #tabs button:active, .alt:active { transform: scale(.92); }
+#play, #again { position: relative; overflow: hidden; } #play::after, #again::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 34%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .42), transparent); transform: translateX(-120%); animation: shine 3.6s ease-in-out infinite; } @keyframes shine { 0%, 62% { transform: translateX(-120%); } 88%, 100% { transform: translateX(420%); } }
+#tabs .dot::after { animation: dot 1.5s ease-in-out infinite; } @keyframes dot { 50% { transform: scale(1.3); } }
+#end .panel { animation: up .42s cubic-bezier(.2, 1.15, .35, 1); box-shadow: 0 60px 0 var(--sol); } @keyframes up { from { transform: translateY(100%); } }
 #cards { background: var(--papel); border-radius: 0 0 12px 12px; padding: 2px 10px; height: clamp(168px, 31vh, 300px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #d9c692 transparent; touch-action: pan-y; }
 .card { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 8px 0; } .card + .card { border-top: 2px dashed #e4d3a4; }
 .card > div { flex: 1; } .card b { display: block; font-size: 16px; font-weight: 800; line-height: 1.2; } .card b i { font-style: normal; font-size: 13px; font-weight: 700; color: #8a7142; margin-left: 3px; } .card p { margin: 1px 0 0; font-size: 13.500px; font-weight: 500; line-height: 1.25; } .card em { font-style: normal; font-weight: 800; color: #00796b; }
@@ -106,20 +115,19 @@ dl { margin: 12px 0 0; } dl div { display: flex; justify-content: space-between;
   #shout.win { top: 17%; font-size: clamp(38px, 13.500vw, 72px); -webkit-text-stroke-width: 11px; } #banner.win { top: 80%; } #banner.win b { font-size: clamp(24px, 7.400vw, 34px); -webkit-text-stroke-width: 9px; }
   #hint.top { top: calc(150px + var(--st)); }
   /* Portada: la torre arriba, jugar y las tres secciones al alcance del pulgar */
-  #menu .panel { display: flex; flex-direction: column; padding: 28px calc(14px + var(--sr)) calc(12px + var(--sb)) calc(14px + var(--sl)); }
+  #menu .panel { display: flex; flex-direction: column; padding: 28px calc(14px + var(--sr)) calc(12px + var(--sb)) calc(14px + var(--sl)); box-shadow: 0 60px 0 var(--sol); }
   #menu #play { order: 3; margin-top: 14px; padding: 15px 10px 14px; font-size: 33px; flex: none; } #tabs { order: 4; margin-top: 16px; gap: 8px; flex: none; } #cards { order: 2; }
   #tabs button, #tabs button.on { height: 62px; border-radius: 14px; display: grid; justify-items: center; align-content: center; gap: 3px; font-size: 13px; line-height: 1; background: var(--tinta); color: #fff; } #tabs svg { display: block; width: 25px; height: 25px; fill: var(--sol); }
   #tabs button.on { background: var(--papel); color: var(--tinta); } #tabs .on svg { fill: var(--tomate); } #tabs .dot::after { right: 7px; top: 7px; width: 14px; height: 14px; border-color: var(--tinta); }
   #menu:not(.open) #cards { display: none; }
   #menu.open .zone { display: none; } #menu.open #shut { display: grid; } #shut svg { width: 19px; height: 19px; }
-  #menu.open .panel { height: min(100% - 34px - var(--st), 700px); } @media (min-width: 600px) and (orientation: portrait) { #menu.open .panel { height: 62%; } } #menu.open #cards { flex: 1; height: auto; min-height: 0; margin-top: 12px; border-radius: 14px; animation: sheet .2s ease-out; }
+  #menu.open .panel { height: min(100% - 34px - var(--st), 700px); } @media (min-width: 600px) and (orientation: portrait) { #menu.open .panel { height: 62%; } } #menu.open #cards { flex: 1; height: auto; min-height: 0; margin-top: 12px; border-radius: 14px; }
   #menu.open #play { margin-top: 12px; padding: 11px 10px 10px; font-size: 26px; } #menu.open #tabs { margin-top: 14px; } #menu.open #tabs button { height: 54px; }
   .card { min-height: 68px; } .buy { min-height: 48px; }
   /* Resultado: compacto, para que la corona asome por encima */
   h2 { font-size: clamp(22px, 7.100vw, 34px); } #end .panel { padding: 26px calc(16px + var(--sr)) calc(12px + var(--sb)) calc(16px + var(--sl)); } #eStack { min-height: 0; } #eStack span { padding: 4px 8px; font-size: 13px; } #eStack.many { gap: 3px; } #eStack.many span { padding: 2px 5px; font-size: 11px; border-radius: 5px; }
   dl { margin-top: 8px; } dl div { padding: 3px 2px; font-size: 16px; } .gain { padding: 9px; } .gain b { font-size: 38px; } #eStats { margin-top: 10px; } #eNext { margin-top: 8px; font-size: 14px; } #end .go { font-size: 27px; } #end .alt { margin-top: 13px; padding: 10px; }
 }
-@keyframes sheet { from { opacity: 0; transform: translateY(18px); } }
 @media (max-width: 899px) and (max-height: 779px) { .logo { width: 62px; } h1 span { font-size: 28px; -webkit-text-stroke-width: 10px; } #menu.open header { display: none; } }
 @media (max-width: 899px) and (max-height: 620px) and (orientation: portrait) { #menu #play { padding: 10px 10px 9px; font-size: 28px; margin-top: 10px; } #tabs { margin-top: 13px; } #tabs button, #tabs button.on { height: 54px; } #menu.open .panel { padding-top: 26px; } }
 /* Móvil tumbado: panel a la derecha, torre a la izquierda */
@@ -130,4 +138,4 @@ dl { margin: 12px 0 0; } dl div { display: flex; justify-content: space-between;
   #menu.open #play { padding: 7px; font-size: 22px; margin-top: 9px; } #menu.open #tabs { margin-top: 11px; } #menu.open #tabs button { height: 40px; display: flex; align-items: center; justify-content: center; gap: 6px; } #menu.open #tabs svg { width: 18px; height: 18px; } #menu.open #tabs .dot::after { right: -4px; top: -5px; } #menu.open #cards { margin-top: 8px; } #menu.open .panel { padding-top: 10px; }
   #end .panel { max-width: 780px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 22px; align-items: center; padding-top: 28px; } #end .awning { width: 100%; } #end h2, #eStack, #end dl, #eNext { grid-column: 1; } .gain, #eStats, #again, #toMenu { grid-column: 2; } #end h2 { font-size: 27px; } .gain { grid-row: 1 / 3; } #eStats { grid-row: 3; margin: 6px 0; } #again { grid-row: 4; margin: 0; font-size: 23px; padding: 8px; } #toMenu { grid-row: 5; margin-top: 11px; padding: 7px; } .gain b { font-size: 34px; }
 }
-@media (prefers-reduced-motion: reduce) { #hint svg { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #hint svg, #stick, #play::after, #again::after, #tabs .dot::after, #end .panel { animation: none; } }
