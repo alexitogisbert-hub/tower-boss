@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 RAIZ = os.environ.get('SALIDA') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
-FONDO, TINTA = '#2f8fff', (42, 20, 28)
+FONDO, TINTA = '#ffcf1f', (42, 20, 28)
 W = 2048
 
 im = Image.new('RGBA', (W, W), sys.argv[2] if len(sys.argv) > 2 else FONDO)
