@@ -5,7 +5,7 @@ Juego web 3D para móvil. Sin compilación: `index.html`, `css/`, `js/`, `img/` 
 - Probar en local: `python3 -m http.server 8123` y abrir `http://localhost:8123`
 - Equilibrio (precios, vida, jefes, mejoras, qué trae cada nivel): `js/config.js`
 - Viento y cajas fuertes: `js/hazards.js` · celebración al ganar: `js/party.js` · logo: `img/logo.svg` (y su copia en `index.html`) · imagen al compartir: `img/portada.jpg`
-- Escenario: `js/world.js` · rótulos y vallas: `js/signs.js` · música: `js/music.js` · tráfico y humo: `js/city.js` · balanceo de casas, árboles y banderas: `LIVE` en `js/gfx.js`
+- Escenario: `js/world.js` · rótulos y vallas: `js/signs.js` · tráfico y humo: `js/city.js` · balanceo de casas, árboles y banderas: `LIVE` en `js/gfx.js`
 - Física de la torre: `js/tower.js` · banco de pruebas: `node tools/physics.mjs`
 - Prueba de recorrido con toques: `node tools/e2e.mjs <carpeta de capturas>`
 - Diseño en 8 tamaños de móvil: `node tools/mobile.mjs` · zoom en vertical: `WIDE` en `js/main.js`
