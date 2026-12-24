@@ -1,1 +1,13 @@
-# tower-boss
+# Tower Boss
+
+Juego web 3D para móvil. Sin compilación: `index.html`, `css/`, `js/`, `img/` y `lib/` (Three.js r180).
+
+- Probar en local: `python3 -m http.server 8123` y abrir `http://localhost:8123`
+- Equilibrio (precios, vida, jefes, mejoras, qué trae cada nivel): `js/config.js`
+- Viento y cajas fuertes: `js/hazards.js` · celebración al ganar: `js/party.js` · logo: `img/logo.svg` (y su copia en `index.html`)
+- Física de la torre: `js/tower.js` · banco de pruebas: `node tools/physics.mjs`
+- Prueba de recorrido con toques: `node tools/e2e.mjs <carpeta de capturas>`
+- Diseño en 8 tamaños de móvil: `node tools/mobile.mjs` · zoom en vertical: `WIDE` en `js/main.js`
+- Partidas simuladas: `node tools/balance.mjs "$(cat tools/set.json)" 6`
+- Reglas de niveles, negocios y mejoras: `node tools/rules.mjs`
+- Progreso simulado de muchas partidas: `node tools/career.mjs 0.3,0.6,1 26`

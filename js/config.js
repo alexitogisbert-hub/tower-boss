@@ -1,0 +1,88 @@
+// Todos los números de equilibrio del juego viven aquí.
+
+export const PLAYER = {
+  speed: 7.4, accel: 30, turn: 34, brake: 24, weight: 0.007,   // weight: velocidad perdida por piso
+  hp: 100, regen: 4, regenDelay: 5,
+  aura: 2.2, auraDmg: 13, hitEvery: 0.36, ramMul: 1.7,
+};
+
+export const BOSS_AT = 135;       // el jefe entra en el 2:15
+export const WAVE_LEN = 22.5;     // 6 oleadas encadenadas hasta el jefe
+export const DEATH_KEEP = 0.25;   // parte del valor que se cobra al morir
+export const LOOSE_TIME = 5;      // segundos que aguanta un piso caído
+export const MAX_LVL = 3;
+// Encarecimiento por cada piso que ya llevas: fuerte hasta el décimo y suave después.
+export const priceMul = n => 1.27 ** Math.min(n, 10) * 1.12 ** Math.max(0, n - 10);
+export const LVL_INC = [0, 1, 1.9, 3.2];
+export const LVL_DMG = [0, 1, 1.7, 2.8];
+
+// base: precio inicial · inc: dólares por segundo · w: frecuencia con que aparece su plataforma
+// unlock: capital que cuesta desbloquearlo (sin unlock, disponible desde el principio)
+export const FLOORS = {
+  cafe:   { name: 'Café',       color: '#ff3b30', base: 25,  inc: 3,   w: 5, desc: 'Ingresos rápidos. Chorros que ralentizan.' },
+  gym:    { name: 'Gimnasio',   color: '#ffd400', base: 40,  inc: 1,   w: 3, desc: 'Acelera los ataques. Lanza pesas.' },
+  casino: { name: 'Casino',     color: '#e0249a', base: 55,  inc: 2,   w: 3, desc: 'Más críticos. Ondas que aturden.' },
+  bank:   { name: 'Banco',      color: '#22a565', base: 65,  inc: 1,   w: 3, desc: 'Multiplica los pisos de debajo. Lingotes explosivos.' },
+  pizza:  { name: 'Pizzería',   color: '#f2782a', base: 45,  inc: 2.2, w: 3, unlock: 800,   desc: 'Pizzas búmeran que atraviesan y vuelven.' },
+  ice:    { name: 'Heladería',  color: '#ff8fc0', base: 60,  inc: 2,   w: 3, unlock: 2500,  desc: 'Bolas de helado que congelan al grupo.' },
+  clinic: { name: 'Clínica',    color: '#2fc6a4', base: 70,  inc: 1.5, w: 2, unlock: 5000,  desc: 'Te cura cada pocos segundos.' },
+  tesla:  { name: 'Torre Tesla', short: 'Tesla', color: '#19c8e0', base: 80, inc: 2, w: 3, unlock: 9000, desc: 'Rayos que saltan entre 5 enemigos.' },
+  disco:  { name: 'Discoteca',  color: '#8a3ffc', base: 85,  inc: 2.5, w: 3, unlock: 15000, desc: 'Láseres que giran a tu alrededor.' },
+  hotel:  { name: 'Hotel',      color: '#3f6fd8', base: 130, inc: 7,   w: 2, unlock: 22000, desc: 'El que más dinero da. Lluvia de maletas.' },
+  heli:   { name: 'Helipuerto', color: '#ff7a1a', base: 95,  inc: 2.5, w: 3, unlock: 32000, desc: 'Drones que te escoltan y disparan.' },
+  pet:    { name: 'Tienda de Mascotas', short: 'Mascotas', color: '#a8643a', base: 100, inc: 2.5, w: 3, unlock: 45000, desc: 'Perros que persiguen y muerden.' },
+  rocket: { name: 'Fábrica de Cohetes', short: 'Cohetes', color: '#6f7f99', base: 120, inc: 2, w: 3, unlock: 70000, desc: 'Cohetes teledirigidos de gran explosión.' },
+};
+export const shortName = k => FLOORS[k].short || FLOORS[k].name;
+export const GYM_SPEED = 0.22, BANK_MULT = 0.25, CASINO_CRIT = 0.1, BASE_CRIT = 0.05;
+
+// Mejoras permanentes. 'per' es lo que suma cada nivel; 'fmt' cómo se enseña el total.
+export const UPGRADES = {
+  steel:  { name: 'Cimientos',   max: 10, base: 300, growth: 1.75, per: 1,     desc: 'La torre se cae menos' },
+  power:  { name: 'Golpe',       max: 10, base: 300, growth: 1.7,  per: 0.12,  desc: 'Pegas más fuerte', fmt: l => `+${l * 12} %` },
+  health: { name: 'Vida',        max: 10, base: 250, growth: 1.65, per: 10,    desc: 'Aguantas más golpes', fmt: l => `${100 + l * 10}` },
+  magnet: { name: 'Imán',        max: 10, base: 250, growth: 1.65, per: 0.62,  desc: 'Recoges desde más lejos', fmt: l => `+${l * 23} %` },
+  income: { name: 'Ingresos',    max: 10, base: 400, growth: 1.75, per: 0.05,  desc: 'Tus pisos ganan más', fmt: l => `+${l * 5} %` },
+  seed:   { name: 'Ahorros',     max: 10, base: 200, growth: 1.6,  per: 25,    desc: 'Empiezas con dinero', fmt: l => `+$${l * 25}` },
+  haggle: { name: 'Regateo',     max: 8,  base: 500, growth: 1.8,  per: 0.03,  desc: 'Pisos más baratos', fmt: l => `-${l * 3} %` },
+  speed:  { name: 'Velocidad',   max: 6,  base: 500, growth: 2,    per: 0.025, desc: 'Corres más rápido', fmt: l => `+${l * 2.5} %`.replace('.', ',') },
+  rescue: { name: 'Rescate',     max: 5,  base: 400, growth: 2.1,  per: 0.7,   desc: 'Más tiempo para recoger pisos', fmt: l => `${(5 + l * 0.7).toFixed(1).replace('.', ',').replace(',0', '')} s` },
+  whip:   { name: 'Latigazo',    max: 8,  base: 300, growth: 1.7,  per: 0.2,   desc: 'El latigazo pega más', fmt: l => `+${l * 20} %` },
+};
+export const upCost = (k, lvl) => Math.round(UPGRADES[k].base * UPGRADES[k].growth ** lvl / 10) * 10;
+// Nivel permanente de cada negocio: más dinero y más daño de ese piso en todas las partidas.
+export const MASTER = { max: 10, per: 0.06, growth: 1.65 };
+export const masterCost = (k, lvl) => Math.round((150 + FLOORS[k].base * 4 + (FLOORS[k].unlock || 0) * 0.02) * MASTER.growth ** lvl / 10) * 10;
+
+export const CARRIERS = {
+  bici: { name: 'Repartidor', cap: 12, cost: 0,     desc: 'Carga hasta 12 pisos.' },
+  sumo: { name: 'Sumo',       cap: 20, cost: 15000,  desc: 'Carga hasta 20 pisos.' },
+  exo:  { name: 'Exoesqueleto', cap: 30, cost: 90000, desc: 'Carga hasta 30 pisos.' },
+};
+
+// kick: fuerza con que sacude la torre · at: altura del golpe (0 base, 1 punta)
+export const ENEMIES = {
+  rival:     { hp: 12,  spd: 4.0, r: 0.5,  dmg: 5,  kick: 2.5, cash: 3,  scale: 1.1 },
+  gang:      { hp: 28,  spd: 3.7, r: 0.5,  dmg: 9,  kick: 4.5, cash: 5,  scale: 1.15 },
+  inspector: { hp: 24,  spd: 3.1, r: 0.5,  dmg: 7,  kick: 3.5, cash: 6, scale: 1.15, ranged: true },
+  case:      { hp: 46,  spd: 5.0, r: 0.6,  dmg: 11,  kick: 6,   cash: 8, scale: 1.15, hop: true },
+  bomb:      { hp: 26,  spd: 4.7, r: 0.55, dmg: 16, kick: 10,  cash: 7,  scale: 1.15, bomb: true },
+  thief:     { hp: 60,  spd: 5.6, r: 0.5,  dmg: 0,  kick: 1.5, cash: 10, scale: 1.15, thief: true },
+  brute:     { hp: 170, spd: 2.5, r: 1.0,  dmg: 20, kick: 13,  cash: 25, scale: 1.2, big: true },
+};
+export const BOSS = [
+  { hp: 7500, spd: 3.0, r: 1.7, dmg: 20, kick: 14, cash: 180, scale: 2.1, moves: ['charge', 'slam', 'call'] },
+  { hp: 10000, spd: 3.0, r: 1.6, dmg: 20, kick: 14, cash: 260, scale: 2.1, moves: ['fan', 'slam', 'charge', 'slam'] },
+  { hp: 13000, spd: 3.2, r: 1.8, dmg: 24, kick: 15, cash: 380, scale: 2.2, moves: ['slam', 'charge', 'fan', 'call'] },
+];
+// Un nivel, una amenaza nueva. Lo que entra en un nivel se queda en todos los siguientes.
+// [tipo, peso, desde la oleada, desde el nivel]
+export const MIX = [
+  ['rival', 5, 0, 0], ['gang', 3, 1, 0], ['brute', 0.5, 2, 0],
+  ['inspector', 1.8, 1, 1], ['case', 1.8, 1, 2], ['bomb', 1.5, 1, 3], ['thief', 0.8, 1, 5],
+];
+export const WIND_AT = 4, SAFES_AT = 6, ELITE_AT = 7, TWIN_AT = 8;   // nivel (desde 0) en que entra cada peligro
+export const NEWS = ['Vence al jefe', 'Inspectores con multas', 'Maletines saltarines', 'Bombas con patas', 'Ráfagas de viento', 'Ladrones de billetes', 'Lluvia de cajas fuertes', 'Enemigos dorados', 'Dos jefes a la vez'];
+export const news = z => NEWS[z] || 'Todo a la vez y más fuerte';
+// Cómo crece todo con el nivel (z desde 0). La vida sube más deprisa que las mejoras: hay que invertir para avanzar.
+export const zoneScale = z => ({ hp: 1 + 0.3 * z + 0.017 * z * z, cash: 1 + 0.2 * z, dmg: 1 + 0.11 * z, kick: 1 + 0.04 * z, price: 1 + 0.22 * z });

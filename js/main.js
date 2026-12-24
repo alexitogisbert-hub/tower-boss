@@ -1,0 +1,97 @@
+// Arranque, cámara, entrada y calidad adaptativa.
+import * as T from '../lib/three.module.min.js';
+import { World } from './world.js';
+import { FX } from './fx.js';
+import { Game } from './game.js';
+import { UI } from './ui.js';
+import { Save } from './save.js';
+import { audio } from './audio.js';
+import { clamp, lerp, mesh, shared, outline } from './gfx.js';
+import { floorGeo, roofGeo, CARRIER } from './models.js';
+import * as cfg from './config.js';
+
+const $ = id => document.getElementById(id);
+const wait = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
+
+// Miniatura 3D de cada negocio para el menú, hechas con el mismo modelo que se ve en la torre.
+// Se pintan todas de una vez en una hoja y luego se recortan: leer la GPU una vez por negocio frenaba el arranque.
+function thumbs(renderer) {
+  const S = 120, K = [...Object.keys(cfg.FLOORS), ...Object.keys(cfg.CARRIERS)], N = 4, G = Math.ceil(K.length / N), scene = new T.Scene(), cam = new T.PerspectiveCamera(24, 1, 0.1, 20), sun = new T.DirectionalLight('#fff3d8', 2.4), out = {}, cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
+  scene.background = new T.Color('#fff6dc'); cam.position.set(0, 3.3, 6.2); cam.lookAt(0, 0.86, 0); sun.position.set(-3, 6, 5); scene.add(new T.HemisphereLight('#ffffff', '#c79a8a', 1.9), sun); renderer.setPixelRatio(1); renderer.setSize(S * N, S * G, false); renderer.setScissorTest(true);
+  const shop = k => { const m = mesh(floorGeo(k, 1)), r = mesh(roofGeo(k), true, m.material); r.position.y = 0.95; m.add(r); m.rotation.y = Math.PI / 4; return m; }, man = k => { const m = CARRIER[k]().root; m.scale.setScalar(0.72); m.rotation.y = 0.5; m.position.y = -0.2; return m; };
+  K.forEach((k, i) => { const m = cfg.FLOORS[k] ? shop(k) : man(k), x = i % N * S, y = (G - 1 - (i / N | 0)) * S; scene.add(m); renderer.setViewport(x, y, S, S); renderer.setScissor(x, y, S, S); renderer.render(scene, cam); scene.remove(m); m.traverse(o => { if (o.isMesh && !o.material.userData.shared) o.material.dispose(); }); });
+  const [all, ax] = cv(S * N, S * G), [c, x] = cv(S, S); ax.drawImage(renderer.domElement, 0, 0); renderer.setScissorTest(false); K.forEach((k, i) => { x.drawImage(all, i % N * S, (i / N | 0) * S, S, S, 0, 0, S, S); out[k] = c.toDataURL(); });
+  return out;
+}
+
+async function boot() {
+  try { await wait(Promise.all([document.fonts.load('60px Bungee', '¡$09Ñ'), document.fonts.load('700 16px Rubik')]), 3000); } catch { /* se usa la fuente de reserva */ }
+  let renderer;
+  try { renderer = new T.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' }); } catch { $('loadT').textContent = 'Este navegador no puede mostrar gráficos 3D (WebGL). Prueba con Chrome o Safari actualizados.'; return; }
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(42, 1, 1, 260), hemi = new T.HemisphereLight(), sun = new T.DirectionalLight();
+  sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.normalBias = 0.05; sun.shadow.bias = -0.0006; scene.add(hemi, sun, sun.target);
+  const world = new World(scene), fx = new FX(scene);
+  const save = new Save(() => { ui.sound(); if (mode === 'menu') { ui.menu(); loadZone(save.d.sel); show(); } }), ui = new UI(save), game = new Game({ scene, fx, world, ui, save });
+  let mode = 'menu', cur = -1, sunDir = new T.Vector3(-9, 17, 9), W = 1, Hh = 1;
+
+  function loadZone(z) { if (cur === z) return; cur = z; const th = world.build(z); hemi.color.set(th.hemi[0]); hemi.groundColor.set(th.hemi[1]); hemi.intensity = th.hemi[2]; sun.color.set(th.sun[0]); sun.intensity = th.sun[1]; sunDir.set(...th.sun[2]); document.querySelector('meta[name=theme-color]').content = th.sky; document.body.style.background = th.sky; }
+  const SHOW = [['cafe', 2], ['gym', 1], ['bank', 1], ['casino', 2]];
+  function show() { const d = save.d; game.zone = d.sel; game.showcase([...SHOW, ...d.biz.slice(-3).map(k => [k, 1])]); game.face = 0.5; }
+  const app = {
+    play(z) { audio.init(); z = Math.min(z, save.d.zone); save.d.sel = z; loadZone(z); game.start(z); ui.boss(false); ui.screen('game'); ui.shownCash = 0; if (save.d.runs < 2) ui.hint(); audio.music(1, z); mode = 'game'; snap = true; },
+    menu(open = false) { mode = 'menu'; ui.open = open; loadZone(save.d.sel); show(); ui.menu(); ui.screen('menu'); audio.music(0, save.d.sel); snap = true; },
+    zone(z) { loadZone(z); show(); audio.music(0, z); },
+    refresh(type, k) { if (type === 'car' || type === 'use' || type === 'biz') show(); game.applyUpgrades(); fx.burst(0, 4, 3, 24, ['#ffd21f', '#ff3b30', '#ffffff'], 7, 0.24); },
+  };
+
+  /* ---- Entrada: joystick flotante o teclado ---- */
+  const stick = $('stick'), knob = stick.firstElementChild, touch = $('touch'), keys = new Set(); let pid = null, bx = 0, by = 0, kb = [0, 0, 0]; const RAD = 58;
+  const move = (x, y) => { let dx = x - bx, dy = y - by, d = Math.hypot(dx, dy); if (d > RAD) { bx += dx * (1 - RAD / d); by += dy * (1 - RAD / d); dx *= RAD / d; dy *= RAD / d; d = RAD; } stick.style.left = bx + 'px'; stick.style.top = by + 'px'; knob.style.transform = `translate(${dx}px,${dy}px)`; const m = d < 7 ? 0 : (d - 7) / (RAD - 7); game.input = { x: d ? dx / d : 0, z: d ? dy / d : 0, m: Math.min(1, m * 1.08) }; };
+  touch.addEventListener('pointerdown', e => { if (mode === 'menu') ui.shut(); if (mode === 'game' && game.state === 'won') game.party.skip(); if (mode !== 'game' || pid !== null || game.state !== 'play') return; e.preventDefault(); audio.init(); pid = e.pointerId; try { touch.setPointerCapture(pid); } catch { /* puntero ya liberado */ } bx = e.clientX; by = e.clientY; stick.hidden = false; move(bx, by); });
+  touch.addEventListener('pointermove', e => { if (e.pointerId === pid) move(e.clientX, e.clientY); });
+  const up = e => { if (e && e.pointerId !== pid) return; pid = null; stick.hidden = true; game.input = { x: game.input.x, z: game.input.z, m: 0 }; };
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) touch.addEventListener(t, up);
+  const KEY = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' };
+  addEventListener('keydown', e => { const k = KEY[e.code]; if (k && mode === 'game') { keys.add(k); e.preventDefault(); } if ((e.code === 'Enter' || e.code === 'Space') && document.activeElement === document.body) { if (!$('menu').hidden) $('play').click(); else if (!$('end').hidden) $('again').click(); } }); addEventListener('keyup', e => keys.delete(KEY[e.code])); addEventListener('blur', () => { keys.clear(); if (pid !== null) up(); });
+  addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('gesturestart', e => e.preventDefault());
+  function keyboard(dt) { if (pid !== null) return; const x = keys.has('r') - keys.has('l'), z = keys.has('d') - keys.has('u'), n = Math.hypot(x, z); if (n) { kb = [x / n, z / n, Math.min(1, kb[2] + dt * 9)]; } else kb[2] = Math.max(0, kb[2] - dt * 12); if (n || kb[2] > 0 || game.input.k) game.input = { x: kb[0], z: kb[1], m: kb[2], k: true }; }
+
+  /* ---- Pausa automática al salir de la app ---- */
+  let paused = false; document.addEventListener('visibilitychange', () => { audio.pause(document.hidden); if (document.hidden && mode === 'game' && (game.state === 'play' || game.state === 'won')) { paused = true; $('pause').hidden = false; if (pid !== null) up(); } }); $('pause').onclick = () => { paused = false; $('pause').hidden = true; audio.init(); };
+
+  /* ---- Cámara ---- */
+  const cp = new T.Vector3(), look = new T.Vector3(); let D = 30, th = 0.87, aim = 0.1, yaw = 0, lx = 0, lz = 0, snap = true, shT = 0, frameM = null, hudH = 0;
+  const WIDE = 16;   // metros de plaza que se ven a lo ancho con el móvil en vertical
+  function camera(dt) {
+    const asp = W / Hh, tan = Math.tan(cam.fov * Math.PI / 360), menu = mode === 'menu' || game.state === 'idle', won = game.state === 'won' && !menu; let H = game.car.top + (game.n + game.incoming.length) * 0.95 + 1.2, tD, tT, a, b;
+    const land = asp > 1 && Hh <= 500; let ox = 0;
+    if (menu) { // la torre se encuadra en el hueco que dejan el título y el panel
+      tT = 0.42; if (asp > 1 && !land) { a = b = 0.7; if (innerWidth >= 900) ox = 0.3; } else { { const p = $('menu').querySelector('.panel').getBoundingClientRect(), t = document.querySelector('header').getBoundingClientRect().bottom, gap = p.top - 34 - t; if (land) frameM = [t, Hh - 14, p.width / W]; else if (gap > 110) frameM = [t, p.top - 34, 0]; else frameM ||= [Hh * 0.13, Hh * 0.6, 0]; } a = 2 * frameM[1] / Hh - 1; b = 1 - 2 * frameM[0] / Hh; ox = frameM[2]; }
+      tD = Math.max(11, H / (tan * (a / (Math.cos(tT) - a * tan * Math.sin(tT)) + b / (Math.cos(tT) + b * tan * Math.sin(tT))))); }
+    else if (won) { H += 1.9; tT = 0.4; const end = !$('end').hidden; if (end && (asp < 1 || land)) H -= 1.7; a = end ? 1.15 : 0.52; b = end ? (asp < 1 || land ? 1 - 44 / Hh : 0.8) : 0.56; tD = Math.max(15, H / (tan * (a / (Math.cos(tT) - a * tan * Math.sin(tT)) + b / (Math.cos(tT) + b * tan * Math.sin(tT))))); }
+    else { const k = clamp((H - 5) / 9, 0, 1), por = asp < 1; tT = lerp(0.9, 0.72, clamp((H - 6) / 16, 0, 1)); a = lerp(0.1, 0.46, k); if (por && !hudH) hudH = $('hud').offsetHeight; b = por ? 1 - 2 * (hudH + 60) / Hh : Hh < 700 ? 0.56 : 0.64; const fit = H / (tan * (a / (Math.cos(tT) - a * tan * Math.sin(tT)) + b / (Math.cos(tT) + b * tan * Math.sin(tT)))); tD = Math.max(por ? Math.max(32, WIDE / (asp * 2 * tan)) : 25, fit); if (game.boss) tD = Math.max(tD, por ? (WIDE + 2) / (asp * 2 * tan) : 28); }
+    const f = snap ? 1 : 1 - Math.exp(-2.6 * dt); D += (tD - D) * f; th += (tT - th) * f; aim += (a - aim) * f; yaw += ((won ? Math.sin(game.endT * 0.8) * 0.6 : 0) - yaw) * f; const tx = game.x + (menu ? 0 : clamp(game.vx * 0.22, -1.6, 1.6)), tz = game.z + (menu ? 0 : clamp(game.vz * 0.22, -1.6, 1.6)), g = snap ? 1 : 1 - Math.exp(-7 * dt); lx += (tx - lx) * g; lz += (tz - lz) * g; snap = false;
+    const d = D * (1 - 0.16 * game.zoom), y = aim * d * tan / (Math.cos(th) - aim * tan * Math.sin(th)), s = game.shake * game.shake * 1.6; shT += dt * 60;
+    look.set(lx + Math.sin(shT * 1.3) * s, y + Math.sin(shT * 1.7) * s, lz); look.x += ox * d * tan * asp; cp.set(look.x + Math.sin(yaw) * Math.cos(th) * d, look.y + Math.sin(th) * d, look.z + Math.cos(yaw) * Math.cos(th) * d); cam.position.copy(cp); cam.lookAt(look);
+    fx.num.k.value = clamp(d / 30, 0.5, 2.2); scene.fog.near = d + 16; scene.fog.far = d + 92; game.arrow.scale.setScalar(clamp(d / 30, 1, 1.7)); game.labelK = clamp(d / 30, 1, 1.45);
+    if (sun.castShadow) { const e = clamp(d * 0.42, 9, 34), c = sun.shadow.camera; if (Math.abs(c.right - e) > 0.6) { c.left = -e; c.right = e; c.top = e * 1.15; c.bottom = -e; c.near = 1; c.far = 110; c.updateProjectionMatrix(); } const q = e / 512 * 2, X = Math.round(lx / q) * q, Z = Math.round((lz - e * 0.15) / q) * q; sun.target.position.set(X, 0, Z); sun.position.set(X, 0, Z).addScaledVector(sunDir, 2.6); } else { sun.position.copy(sunDir); sun.target.position.set(0, 0, 0); }
+  }
+
+  /* ---- Tamaño y calidad ---- */
+  const TIERS = [[2, 1], [1.5, 1], [1.25, 1], [1, 1], [1, 0], [0.8, 0]]; let tier = 0, acc = 0, cnt = 0, bad = 0;
+  function quality() { const [p, s] = TIERS[tier]; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, p)); if (sun.castShadow !== !!s) { sun.castShadow = !!s; game.blobs.visible = !s; } outline(tier < TIERS.length - 1); renderer.setSize(W, Hh, false); }
+  function size() { frameM = null; hudH = 0; W = innerWidth || 1; Hh = innerHeight || 1; cam.aspect = W / Hh; cam.updateProjectionMatrix(); quality(); snap = true; } addEventListener('resize', size);
+  function watch(dt) { acc += dt; if (++cnt < 45) return; const ms = acc / cnt * 1000; acc = cnt = 0; bad = ms > 22 ? bad + 1 : 0; if (bad >= 2 && tier < TIERS.length - 1) { bad = 0; tier++; while (tier < TIERS.length - 2 && TIERS[tier][0] >= (devicePixelRatio || 1)) tier++; quality(); } }
+
+  /* ---- Bucle ---- */
+  let prev = 0, spinM = 0;
+  function frame(now) { requestAnimationFrame(frame); const dt = Math.min((now - prev) / 1000 || 0.016, 0.1); prev = now; if (paused || document.hidden) return; if (mode === 'game') keyboard(dt); else { game.input = { x: 0, z: 0, m: 0 }; spinM += dt; game.face = 0.35 + Math.sin(spinM * 0.6) * 0.5; if (Math.sin(spinM * 1.1) > 0.995) game.sim.kick(1, 0.4, 1.6, 0.3); } game.update(dt); camera(dt); renderer.render(scene, cam); if (mode === 'game') watch(dt); }
+
+  shared.uGlow.value = 0.5; ui.thumbs = thumbs(renderer); size(); loadZone(save.d.sel); show(); ui.bind(app); app.menu();
+  // Precalienta los materiales para que no haya tirones al aparecer cada enemigo
+  for (const o of [game.pool, game.items]) for (const k in o) { o[k].visible = true; o[k].count = 1; } camera(0.016); renderer.compile(scene, cam); renderer.render(scene, cam);
+  $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 380); requestAnimationFrame(t => { prev = t; frame(t); });
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__dev = { cfg, game, app, save, ui, renderer, scene, cam, camera, pause: v => { paused = v; }, audio };
+}
+boot().catch(e => { console.error(e); $('loadT').textContent = 'No se pudo iniciar el juego. Recarga la página para volver a intentarlo.'; });

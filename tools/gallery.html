@@ -1,0 +1,19 @@
+<!DOCTYPE html><meta charset=utf8><title>Galería de modelos</title><style>body{margin:0}</style><canvas id=c></canvas><script type=module>
+// Todos los modelos por grupos, para revisarlos de cerca: ?v=enemigos | jefes | portadores | azoteas | objetos
+import * as T from '../lib/three.module.min.js'; import { mesh, instanced } from '../js/gfx.js'; import * as M from '../js/models.js';
+const q = new URLSearchParams(location.search), v = q.get('v') || 'enemigos', r = new T.WebGLRenderer({ canvas: c, antialias: true }); r.setSize(1400, 1000); r.shadowMap.enabled = true;
+const s = new T.Scene(), cam = new T.PerspectiveCamera(30, 1.4, 1, 200), d = new T.DirectionalLight('#fff3d8', 2.4); s.background = new T.Color('#8fd8d8'); s.add(new T.HemisphereLight('#fff', '#b59aa0', 1.9), d);
+d.position.set(-8, 16, 10); d.castShadow = true; Object.assign(d.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14 }); d.shadow.mapSize.set(2048, 2048); d.shadow.normalBias = 0.03;
+const g = new T.Mesh(new T.PlaneGeometry(60, 60), new T.MeshLambertMaterial({ color: '#e9c9a1' })); g.rotation.x = -Math.PI / 2; g.receiveShadow = true; s.add(g);
+const F = Object.keys((await import('../js/config.js')).FLOORS), E = Object.keys(M.ENEMY_GEO), put = (m, x, y, z, ry = 0) => { m.position.set(x, y, z); m.rotation.y = ry; s.add(m); return m; }, look = (y, z, ty, tz, fov) => { cam.position.set(0, y, z); cam.lookAt(0, ty, tz); cam.fov = fov; cam.updateProjectionMatrix(); };
+const ens = (ks, gap, k) => ks.forEach((e, i) => { const m = instanced(M.ENEMY_GEO[e](), 2), o = new T.Object3D(); m.count = 2; [0, 1].forEach(j => { o.position.set((i - (ks.length - 1) / 2) * gap, 0, j ? -gap * 1.25 : 0); o.scale.setScalar(k); o.rotation.y = j ? 2.4 : 0.35; o.updateMatrix(); m.setMatrixAt(j, o.matrix); m.userData.fx.setXYZW(j, 0, 1, 0.5, 0); }); s.add(m); });
+if (v === 'enemigos') { ens(E.filter(e => !e.startsWith('boss')), 1.75, 1); look(8, 12, 0.5, -0.8, 27); }
+if (v === 'jefes') { ens(E.filter(e => e.startsWith('boss')), 3.6, 1); look(8, 12, 1, -1.5, 30); }
+if (v === 'portadores') { Object.keys(M.CARRIER).forEach((k, i) => { const m = M.CARRIER[k](); m.anim(1, 5); put(m.root, (i - 1) * 3.4, 0, 0, 0.5); put(mesh(M.floorGeo('cafe')), (i - 1) * 3.4, m.top, 0, Math.PI / 4); }); look(4, 11, 1.9, 0, 30); }
+if (v === 'azoteas') { F.forEach((f, i) => { const m = put(mesh(M.floorGeo(f, 1 + i % 3)), (i % 5 - 2) * 2.5 + (i > 9 ? 2.5 : 0), 0, ((i / 5 | 0) - 1) * 3, Math.PI / 4), t = mesh(M.roofGeo(f)); t.position.y = 0.95; m.add(t); }); look(13, 13, 0.6, 0.2, 33); }
+if (v === 'objetos') { Object.keys(M.ITEM_GEO).forEach((k, i) => put(mesh(M.ITEM_GEO[k]()), (i % 5 - 2) * 1.7, 0.6, ((i / 5 | 0) - 1) * 1.6, 0.6)); put(mesh(M.crownGeo()), 4.5, 0, 2.6); put(mesh(M.rockGeo()), 4.4, 0, 0.6); look(8, 10, 0.4, 0.4, 32); }
+r.render(s, cam);
+const n = g => g.attributes.position.count / 3 + '+' + (g.userData.hull ? g.userData.hull.attributes.position.count / 3 : 0);
+if (v === 'enemigos') console.log('triángulos (forma+contorno): ' + [...E.map(k => k + ' ' + n(M.ENEMY_GEO[k]())), ...F.map(k => k + ' ' + n(M.floorGeo(k, 3)) + ' azotea ' + n(M.roofGeo(k))), ...Object.keys(M.ITEM_GEO).map(k => k + ' ' + n(M.ITEM_GEO[k]()))].join(' · '));
+window.ok = 1;
+</script>
