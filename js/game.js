@@ -42,7 +42,7 @@ export class Game {
   reset(zone) {
     this.zone = zone; this.zs = zoneScale(zone); this.state = 'idle';
     this.clearTower(); for (const p of this.pads) this.removePad(p); this.pads = [];
-    this.x = 0; this.z = 3; this.vx = this.vz = 0; this.face = 0; this.applyUpgrades(); this.hp = this.maxHp; this.t = 0; this.clock = 0; this.wave = -1;
+    this.x = 0; this.z = 3; this.vx = this.vz = 0; this.face = this.tw = this.twist = 0; this.applyUpgrades(); this.hp = this.maxHp; this.t = 0; this.clock = 0; this.wave = -1;
     this.cash = 0; this.stun = 0; this.inv = 0; this.lastHurt = -9; this.enemies = []; this.picks = []; this.shots = []; this.loose = []; this.incoming = []; this.drones = []; this.dogs = []; this.lasers = []; this.laserK = 0;
     this.bosses = []; this.spawnT = 0.6; this.padT = 0; this.ts = 1; this.slowT = 0; this.stop = 0; this.shake = 0; this.zoom = 0; this.spin = 0; this.spinT = 0; this.whipCd = 0; this.lastA = 0; this.gain = 0; this.gainT = 0;
     this.tripAt = -99; this.stats = { kills: 0, lost: 0, max: 0, whips: 0, saved: 0, falls: 0 }; this.endT = 0; this.sent = false; this.fx.clear(); this.hazards.reset(); this.party.reset();
@@ -85,10 +85,10 @@ export class Game {
     this.roofs(dt);
     this.car.tray.rotation.y = PI / 4 + (this.tw || 0) - this.player.rotation.y;
     let px = this.x, py = this.car.top + this.bob, pz = this.z; const s = this.sim.f, yaw = PI / 4 + (this.tw || 0);
-    for (const f of s) {
+    let turn = yaw; for (const f of s) {
       const dx = f.x - (f === s[0] ? this.x : this._lx), dz = f.z - (f === s[0] ? this.z : this._lz), d = Math.min(hyp(dx, dz), H * 0.86), h = Math.sqrt(H * H - d * d);
       this._lx = f.x; this._lz = f.z;
-      D.set(dx, h, dz).normalize(); Q.setFromUnitVectors(UP, D); Q2.setFromAxisAngle(UP, yaw); f.m.quaternion.copy(Q).multiply(Q2); f.m.position.set(px, py, pz);
+      D.set(dx, h, dz).normalize(); Q.setFromUnitVectors(UP, D); Q2.setFromAxisAngle(UP, turn -= this.twist); f.m.quaternion.copy(Q).multiply(Q2); f.m.position.set(px, py, pz);
       if (f.sqD > 0) f.sqD -= dt; else if (f.sq > 0) f.sq = Math.max(0, f.sq - dt); const q = f.sqD > 0 ? 0 : Math.sin(f.sq / 0.26 * PI) * 0.2; f.m.scale.set(1 + q * 0.6, 1 - q, 1 + q * 0.6);
       const u = f.m.material.userData.u; u.uFlash.value = Math.max(0, u.uFlash.value - dt * 5); const w = this.sim.calm ? 0 : clamp((f.t - 0.6) / 0.4, 0, 1); u.uTintK.value = w * (0.6 + 0.4 * Math.sin(this.clock * 26));
       px += dx; py += h; pz += dz; f.tx = px; f.ty = py; f.tz = pz; f.cy = py - h / 2;

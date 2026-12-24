@@ -41,18 +41,30 @@ async function boot() {
   function show() { const d = save.d; game.zone = d.sel; game.showcase([...SHOW, ...d.biz.slice(-3).map(k => [k, 1])]); game.face = 0.5; }
   const app = {
     play(z) { audio.init(); z = Math.min(z, save.d.zone); save.d.sel = z; loadZone(z); game.start(z); ui.boss(false); ui.screen('game'); ui.shownCash = 0; if (save.d.runs < 2) ui.hint(); audio.music(1, z); mode = 'game'; snap = true; },
-    menu(open = false) { mode = 'menu'; ui.open = open; loadZone(save.d.sel); show(); ui.menu(); ui.screen('menu'); audio.music(0, save.d.sel); snap = true; },
+    menu(open = false) { mode = 'menu'; turn = turnV = 0; ui.open = open; loadZone(save.d.sel); show(); ui.menu(); ui.screen('menu'); audio.music(0, save.d.sel); snap = true; },
     zone(z) { loadZone(z); show(); audio.music(0, z); },
     refresh(type, k) { if (type === 'car' || type === 'use' || type === 'biz') show(); game.applyUpgrades(); fx.burst(0, 4, 3, 24, ['#ffd21f', '#ff3b30', '#ffffff'], 7, 0.24); },
   };
 
+  /* ---- Menú: arrastrar gira al personaje con su torre; un toque sin arrastrar cierra el panel ---- */
+  let turn = 0, turnV = 0, drag = null;   // giro (rad), velocidad y dedo que arrastra
+  const grab = e => { if (mode !== 'menu' || drag) return; turnV = 0; drag = { id: e.pointerId, x: e.clientX, d: 0, far: 0, log: [[e.timeStamp, e.clientX]] }; try { $('touch').setPointerCapture(e.pointerId); } catch { /* puntero ya liberado */ } };
+  const pull = e => { if (e.pointerId !== drag?.id) return; const dx = e.clientX - drag.x; drag.x = e.clientX; drag.d += dx * 0.012; drag.far += Math.abs(dx); const l = drag.log; l.push([e.timeStamp, e.clientX]); while (l.length > 2 && e.timeStamp - l[0][0] > 110) l.shift(); };
+  const drop = e => { if (e.pointerId !== drag?.id) return; const tap = drag.far < 8 && e.type === 'pointerup', l = drag.log, a = l[0], z = l[l.length - 1], ms = z[0] - a[0];
+    turn += drag.d; turnV = ms > 4 && e.timeStamp - z[0] < 90 ? clamp((z[1] - a[1]) * 12 / ms, -16, 16) : 0; drag = null;   // la inercia sale de la última décima del gesto
+    if (tap && mode === 'menu') ui.shut(); };
+  function spin(dt) {
+    if (drag) { const d = drag.d; drag.d = 0; turn += d; turnV += (clamp(d / dt, -16, 16) - turnV) * Math.min(1, dt * 20); } else { turnV *= Math.exp(-2.4 * dt); turn += turnV * dt; spinM += dt; if (Math.sin(spinM * 1.1) > 0.995) game.sim.kick(1, 0.4, 1.6, 0.3); }
+    game.face = 0.35 + Math.sin(spinM * 0.6) * 0.5 + turn; game.tw = turn; game.twist += (clamp(turnV * 0.011, -0.09, 0.09) - game.twist) * Math.min(1, dt * 9);
+  }
+
   /* ---- Entrada: joystick flotante o teclado ---- */
   const stick = $('stick'), knob = stick.firstElementChild, touch = $('touch'), keys = new Set(); let pid = null, bx = 0, by = 0, kb = [0, 0, 0]; const RAD = 40;
   const move = (x, y) => { let dx = x - bx, dy = y - by, d = Math.hypot(dx, dy); if (d > RAD) { bx += dx * (1 - RAD / d); by += dy * (1 - RAD / d); dx *= RAD / d; dy *= RAD / d; d = RAD; } stick.style.left = bx + 'px'; stick.style.top = by + 'px'; knob.style.transform = `translate(${dx}px,${dy}px)`; const m = d < 5 ? 0 : (d - 5) / (RAD - 5); game.input = { x: d ? dx / d : 0, z: d ? dy / d : 0, m: Math.min(1, m * 1.08) }; };
-  touch.addEventListener('pointerdown', e => { if (mode === 'menu') ui.shut(); if (mode === 'game' && game.state === 'won') game.party.skip(); if (mode !== 'game' || pid !== null || game.state !== 'play') return; e.preventDefault(); audio.init(); pid = e.pointerId; try { touch.setPointerCapture(pid); } catch { /* puntero ya liberado */ } bx = e.clientX; by = e.clientY; stick.hidden = false; move(bx, by); });
-  touch.addEventListener('pointermove', e => { if (e.pointerId === pid) move(e.clientX, e.clientY); });
+  touch.addEventListener('pointerdown', e => { grab(e); if (mode === 'game' && game.state === 'won') game.party.skip(); if (mode !== 'game' || pid !== null || game.state !== 'play') return; e.preventDefault(); audio.init(); pid = e.pointerId; try { touch.setPointerCapture(pid); } catch { /* puntero ya liberado */ } bx = e.clientX; by = e.clientY; stick.hidden = false; move(bx, by); });
+  touch.addEventListener('pointermove', e => { pull(e); if (e.pointerId === pid) move(e.clientX, e.clientY); });
   const up = e => { if (e && e.pointerId !== pid) return; pid = null; stick.hidden = true; game.input = { x: game.input.x, z: game.input.z, m: 0 }; };
-  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) touch.addEventListener(t, up);
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) touch.addEventListener(t, e => { drop(e); up(e); });
   const KEY = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' };
   addEventListener('keydown', e => { const k = KEY[e.code]; if (k && mode === 'game') { keys.add(k); e.preventDefault(); } if ((e.code === 'Enter' || e.code === 'Space') && document.activeElement === document.body) { if (!$('menu').hidden) $('play').click(); else if (!$('end').hidden) $('again').click(); } }); addEventListener('keyup', e => keys.delete(KEY[e.code])); addEventListener('blur', () => { keys.clear(); if (pid !== null) up(); });
   addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('gesturestart', e => e.preventDefault());
@@ -87,7 +99,7 @@ async function boot() {
 
   /* ---- Bucle ---- */
   let prev = 0, spinM = 0;
-  function frame(now) { requestAnimationFrame(frame); const dt = Math.min((now - prev) / 1000 || 0.016, 0.1); prev = now; if (paused || document.hidden) return; if (mode === 'game') keyboard(dt); else { game.input = { x: 0, z: 0, m: 0 }; spinM += dt; game.face = 0.35 + Math.sin(spinM * 0.6) * 0.5; if (Math.sin(spinM * 1.1) > 0.995) game.sim.kick(1, 0.4, 1.6, 0.3); } game.update(dt); world.update(dt, game); camera(dt); renderer.render(scene, cam); if (mode === 'game') watch(dt); }
+  function frame(now) { requestAnimationFrame(frame); const dt = Math.min((now - prev) / 1000 || 0.016, 0.1); prev = now; if (paused || document.hidden) return; if (mode === 'game') keyboard(dt); else { game.input = { x: 0, z: 0, m: 0 }; spin(dt); } game.update(dt); world.update(dt, game); camera(dt); renderer.render(scene, cam); if (mode === 'game') watch(dt); }
 
   shared.uGlow.value = 0.5; ui.thumbs = thumbs(renderer); size(); loadZone(save.d.sel); show(); ui.bind(app); app.menu();
   // Precalienta los materiales para que no haya tirones al aparecer cada enemigo
