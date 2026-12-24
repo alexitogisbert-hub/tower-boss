@@ -97,31 +97,42 @@ export class B {
 }
 
 // Uniformes compartidos por toda la escena
-export const shared = { uRim: { value: new T.Color('#ffffff') }, uRimK: { value: 0.3 }, uGlow: { value: 1 }, uLine: { value: 0.03 } };
+export const shared = { uRim: { value: new T.Color('#ffffff') }, uRimK: { value: 0.3 }, uGlow: { value: 1 }, uLine: { value: 0.03 }, uTime: { value: 0 }, uDance: { value: 1 }, uHouse: { value: 1 }, uThump: { value: 0 }, uWind: { value: new T.Vector2() } };
 
 const LIMB = `if (aFx.y != 0.) {
           float a = sin(iFx.y) * iFx.z * aFx.y; float cs = cos(a), sn = sin(a);
           vec2 q = vec2(transformed.y - aFx.z, transformed.z);
           transformed.y = aFx.z + q.x * cs - q.y * sn; transformed.z = q.x * sn + q.y * cs;
         }`;
+// Escenario vivo, animado en la tarjeta gráfica sin coste de dibujo. aFx.y = tipo + fase: 1 casa, 2 planta, 3 nube, 4 agua.
+// aFx.z = 0-1 ventana que se enciende y se apaga, 1-2 luz que parpadea, 2-3 bandera (distancia al mástil)
+const LIVE = `float kd = floor(aFx.y), ph = fract(aFx.y) * 6.2832, hy = max(0., transformed.y);
+        if (kd == 1.) {
+          if (aFx.z >= 2.) transformed.y += sin(uTime * 7. - aFx.z * 6. + ph) * .3 * (aFx.z - 2.);
+          transformed.y += hy * (.016 * uHouse * sin(uTime * 3. + ph) + .07 * uThump * (.7 + .3 * sin(ph * 5.)));
+          transformed.xz += hy * (vec2(sin(uTime * 1.3 + ph), cos(uTime * 1.3 + ph)) * .014 * uHouse + uWind * .02);
+        } else if (kd == 2.) { float q = pow(hy, 1.5); transformed.xz += q * (vec2(sin(uTime * 1.9 + ph), .7 * cos(uTime * 1.5 + ph)) * .035 * min(uDance, 2.) + uWind * .09); transformed.y += hy * .05 * uThump; }
+        else if (kd == 3.) transformed.x += sin(uTime * .12 + ph) * 16.;
+        else if (kd == 4.) transformed.y += sin(uTime * 6. + ph) * .08;`, LIVEU = 'uniform float uTime, uDance, uHouse, uThump; uniform vec2 uWind;';
+const LAMPS = `if (aFx.z > 0. && aFx.z < 2.) { float q = fract(aFx.z), on = aFx.z < 1. ? smoothstep(-.06, .06, sin(uTime * (.22 + q * .3) + q * 60.) + .25) : step(0., sin(uTime * 4.4 + q * 6.2832)); vColor.rgb *= mix(vec3(.3, .45, .66), vec3(1.), on); vGlow.x *= mix(.3, 1., on); }`;
 // Luz de dibujo animado: la frontera entre luz y sombra es más marcada que en un Lambert normal.
 const RAMP = T.ShaderChunk.lights_lambert_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', 'float ndl = dot( geometryNormal, directLight.direction ); float dotNL = mix( saturate( ndl ), smoothstep( -.03, .4, ndl ) * .92, .7 );');
 
 // Material de juguete: luz en dos tonos + brillo de vinilo + borde iluminado + destello al golpear + extremidades animadas.
-export function toon(instanced = false) {
+export function toon(instanced = false, live = false) {
   const m = new T.MeshLambertMaterial({ vertexColors: true });
   const u = { uFlash: { value: 0 }, uTint: { value: new T.Color('#ff2a1a') }, uTintK: { value: 0 } };
   m.userData.u = u;
-  m.customProgramCacheKey = () => 'toon' + instanced;
+  m.customProgramCacheKey = () => 'toon' + instanced + live;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u, shared);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec3 aFx; varying vec2 vGlow; varying vec2 vHit;
-        ${instanced ? 'attribute vec4 iFx;' : ''}`)
+        ${instanced ? 'attribute vec4 iFx;' : ''} ${live ? LIVEU : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vGlow = vec2(max(aFx.x, 0.), max(-aFx.x, 0.)); vHit = vec2(0.);
-        ${instanced ? `vHit = iFx.xw; ${LIMB}` : ''}`);
+        ${instanced ? `vHit = iFx.xw; ${LIMB}` : ''} ${live ? LIVE + LAMPS : ''}`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec2 vGlow; varying vec2 vHit; uniform vec3 uRim, uTint; uniform float uRimK, uGlow, uFlash, uTintK;`)
@@ -144,16 +155,16 @@ export function toon(instanced = false) {
 }
 
 // Contorno de tinta: la misma forma, hinchada y vista por dentro. También es la que proyecta sombra, porque pesa menos.
-const line = inst => {
-  const m = new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide }); m.shadowSide = T.BackSide; m.userData.shared = true; m.customProgramCacheKey = () => 'line' + inst;
+const line = (inst, live = false) => {
+  const m = new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide }); m.shadowSide = T.BackSide; m.userData.shared = true; m.customProgramCacheKey = () => 'line' + inst + live;
   m.onBeforeCompile = s => {
-    s.uniforms.uLine = shared.uLine;
+    Object.assign(s.uniforms, shared);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-        attribute vec3 aFx; uniform float uLine; ${inst ? 'attribute vec4 iFx;' : ''}`).replace('#include <begin_vertex>', `vec3 transformed = position + normal * uLine; ${inst ? LIMB : ''}`);
+        attribute vec3 aFx; uniform float uLine; ${inst ? 'attribute vec4 iFx;' : ''} ${live ? LIVEU : ''}`).replace('#include <begin_vertex>', `vec3 transformed = position + normal * uLine; ${inst ? LIMB : ''} ${live ? LIVE : ''}`);
   };
   return m;
 };
-const LINE = [line(false), line(true)];
+const LINE = [line(false), line(true), line(false, true)];
 export const outline = on => { for (const m of LINE) m.visible = on; };   // último recurso en móviles muy lentos
 
 // Malla instanciada con el atributo iFx (destello, fase, amplitud, tinte)
@@ -165,11 +176,12 @@ export function instanced(geo, max, shadow = true) {
   return m;
 }
 
-export function mesh(geo, shadow = true, mat = toon()) {
+export function mesh(geo, shadow = true, mat = toon(), live = false) {
   const m = new T.Mesh(geo, mat), hull = geo.userData.hull; m.receiveShadow = true; m.castShadow = shadow && !hull;
-  if (hull) { const h = new T.Mesh(hull, LINE[0]); h.castShadow = shadow; m.add(h); m.userData.line = h; }
+  if (hull) { const h = new T.Mesh(hull, LINE[live ? 2 : 0]); h.castShadow = shadow; m.add(h); m.userData.line = h; }
   return m;
 }
+export const alive = (geo, shadow) => mesh(geo, shadow, toon(false, true), true);   // malla del escenario con animación propia
 export function setGeo(m, geo) { m.geometry = geo; if (m.userData.line && geo.userData.hull) m.userData.line.geometry = geo.userData.hull; }
 
 export function canvasTex(w, h, draw, opts = {}) {

@@ -86,12 +86,12 @@ async function boot() {
 
   /* ---- Bucle ---- */
   let prev = 0, spinM = 0;
-  function frame(now) { requestAnimationFrame(frame); const dt = Math.min((now - prev) / 1000 || 0.016, 0.1); prev = now; if (paused || document.hidden) return; if (mode === 'game') keyboard(dt); else { game.input = { x: 0, z: 0, m: 0 }; spinM += dt; game.face = 0.35 + Math.sin(spinM * 0.6) * 0.5; if (Math.sin(spinM * 1.1) > 0.995) game.sim.kick(1, 0.4, 1.6, 0.3); } game.update(dt); camera(dt); renderer.render(scene, cam); if (mode === 'game') watch(dt); }
+  function frame(now) { requestAnimationFrame(frame); const dt = Math.min((now - prev) / 1000 || 0.016, 0.1); prev = now; if (paused || document.hidden) return; if (mode === 'game') keyboard(dt); else { game.input = { x: 0, z: 0, m: 0 }; spinM += dt; game.face = 0.35 + Math.sin(spinM * 0.6) * 0.5; if (Math.sin(spinM * 1.1) > 0.995) game.sim.kick(1, 0.4, 1.6, 0.3); } game.update(dt); world.update(dt, game); camera(dt); renderer.render(scene, cam); if (mode === 'game') watch(dt); }
 
   shared.uGlow.value = 0.5; ui.thumbs = thumbs(renderer); size(); loadZone(save.d.sel); show(); ui.bind(app); app.menu();
   // Precalienta los materiales para que no haya tirones al aparecer cada enemigo
   for (const o of [game.pool, game.items]) for (const k in o) { o[k].visible = true; o[k].count = 1; } camera(0.016); renderer.compile(scene, cam); renderer.render(scene, cam);
   $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 380); requestAnimationFrame(t => { prev = t; frame(t); });
-  if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__dev = { cfg, game, app, save, ui, renderer, scene, cam, camera, pause: v => { paused = v; }, audio };
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__dev = { cfg, game, world, app, save, ui, renderer, scene, cam, camera, pause: v => { paused = v; }, audio };
 }
 boot().catch(e => { console.error(e); $('loadT').textContent = 'No se pudo iniciar el juego. Recarga la página para volver a intentarlo.'; });
