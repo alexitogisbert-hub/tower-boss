@@ -1,4 +1,4 @@
-// Progreso permanente: localStorage siempre, y copia en la cuenta si la página la ofrece.
+// Progreso permanente: localStorage siempre, y copia en la cuenta si la página define window.cuenta().
 const KEY = 'imperio-a-cuestas-1';   // nombre antiguo del juego: se mantiene para no perder partidas guardadas
 const fresh = () => ({ v: 1, capital: 0, earned: 0, spent: 0, lvl: {}, mast: {}, biz: [], carrier: 'bici', owned: ['bici'], zone: 0, sel: 0, best: {}, runs: 0, mute: false });
 const merge = s => ({ ...fresh(), ...JSON.parse(JSON.stringify(s)) });
@@ -8,7 +8,7 @@ export class Save {
   rank(d) { return d.earned + d.spent; }   // ambas solo crecen: gana la partida más avanzada
   async link(cb) {
     try {
-      const [db, user] = await Promise.all([window.claude?.use?.('db'), window.claude?.use?.('user')]); if (!db || !user) return;
+      const [db, user] = await window.cuenta?.() || []; if (!db || !user) return;
       const id = await user.id(); if (!id) return; const ref = db.doc(`data/users/${id}/save`), snap = await ref.get(), r = snap.exists ? snap.data() : null;
       if (!snap.exists && snap.metadata?.fromCache) return;
       this.ref = ref; if (valid(r) && this.rank(r) > this.rank(this.d)) { this.d = merge(r); this.local(); cb?.(); } else if (this.rank(this.d) > 0 && (!r || this.rank(r) < this.rank(this.d))) this.push();

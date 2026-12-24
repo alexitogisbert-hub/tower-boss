@@ -47,6 +47,8 @@ class Numbers {
   add(text, x, y, z, o = {}) {
     if (this.a.length > 70) this.a.shift();
     const ch = [...String(text).toUpperCase()].filter(c => c in this.i); let w = 0; for (const c of ch) w += this.w[c];
+    // Si acaba de salir otro texto en el mismo sitio, este se pone encima
+    const s = o.s || 0.7; for (const q of this.a) if (q.t < 0.75 && Math.abs(q.z - z) < 1 && Math.abs(q.x - x) < (q.w * q.s + w * s) * 0.45 && Math.abs(q.y + q.up * q.t * 1.6 - y) < (q.s + s) * 0.42) y = q.y + q.up * q.t * 1.6 + (q.s + s) * 0.46;
     this.a.push({ ch, w, x, y, z, t: 0, s: o.s || 0.7, life: o.life || 0.9, up: o.up ?? 1.6, c: new T.Color(o.c || '#ffd21f'), pop: o.pop ?? 1 });
   }
   update(dt) {

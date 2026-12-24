@@ -8,6 +8,7 @@ import { Save } from './save.js';
 import { audio } from './audio.js';
 import { clamp, lerp, mesh, shared, outline } from './gfx.js';
 import { floorGeo, roofGeo, CARRIER } from './models.js';
+import { SIGN_FONTS } from './signs.js';
 import * as cfg from './config.js';
 
 const $ = id => document.getElementById(id);
@@ -16,7 +17,7 @@ const wait = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
 // Miniatura 3D de cada negocio para el menú, hechas con el mismo modelo que se ve en la torre.
 // Se pintan todas de una vez en una hoja y luego se recortan: leer la GPU una vez por negocio frenaba el arranque.
 function thumbs(renderer) {
-  const S = 120, K = [...Object.keys(cfg.FLOORS), ...Object.keys(cfg.CARRIERS)], N = 4, G = Math.ceil(K.length / N), scene = new T.Scene(), cam = new T.PerspectiveCamera(24, 1, 0.1, 20), sun = new T.DirectionalLight('#fff3d8', 2.4), out = {}, cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
+  const S = 168, K = [...Object.keys(cfg.FLOORS), ...Object.keys(cfg.CARRIERS)], N = 4, G = Math.ceil(K.length / N), scene = new T.Scene(), cam = new T.PerspectiveCamera(24, 1, 0.1, 20), sun = new T.DirectionalLight('#fff3d8', 2.4), out = {}, cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
   scene.background = new T.Color('#fff6dc'); cam.position.set(0, 3.3, 6.2); cam.lookAt(0, 0.86, 0); sun.position.set(-3, 6, 5); scene.add(new T.HemisphereLight('#ffffff', '#c79a8a', 1.9), sun); renderer.setPixelRatio(1); renderer.setSize(S * N, S * G, false); renderer.setScissorTest(true);
   const shop = k => { const m = mesh(floorGeo(k, 1)), r = mesh(roofGeo(k), true, m.material); r.position.y = 0.95; m.add(r); m.rotation.y = Math.PI / 4; return m; }, man = k => { const m = CARRIER[k]().root; m.scale.setScalar(0.72); m.rotation.y = 0.5; m.position.y = -0.2; return m; };
   K.forEach((k, i) => { const m = cfg.FLOORS[k] ? shop(k) : man(k), x = i % N * S, y = (G - 1 - (i / N | 0)) * S; scene.add(m); renderer.setViewport(x, y, S, S); renderer.setScissor(x, y, S, S); renderer.render(scene, cam); scene.remove(m); m.traverse(o => { if (o.isMesh && !o.material.userData.shared) o.material.dispose(); }); });
@@ -25,7 +26,7 @@ function thumbs(renderer) {
 }
 
 async function boot() {
-  try { await wait(Promise.all([document.fonts.load('60px Bungee', '¡$09Ñ'), document.fonts.load('700 16px Rubik')]), 3000); } catch { /* se usa la fuente de reserva */ }
+  try { await wait(Promise.all([document.fonts.load('60px Bungee', '¡$09Ñ'), document.fonts.load('700 16px Rubik'), ...SIGN_FONTS.map(f => document.fonts.load(...f))]), 3000); } catch { /* se usa la fuente de reserva */ }
   let renderer;
   try { renderer = new T.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' }); } catch { $('loadT').textContent = 'Este navegador no puede mostrar gráficos 3D (WebGL). Prueba con Chrome o Safari actualizados.'; return; }
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;

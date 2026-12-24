@@ -1,5 +1,6 @@
 // Interfaz DOM: marcador, menú, mejoras y resultado.
 import { FLOORS, UPGRADES, MASTER, CARRIERS, BOSS_AT, upCost, masterCost, news } from './config.js';
+import { THEMES } from './world.js';
 import { money } from './game.js';
 import { audio } from './audio.js';
 
@@ -21,6 +22,9 @@ function sparks(el, n = 12, far = 1) {
   for (let i = 0; i < n; i++) { const s = fly('spark', r), a = (i + Math.random() * 0.7) / n * 6.28, d = (42 + Math.random() * 38) * far, x = Math.cos(a) * d, y = Math.sin(a) * d, t = Math.random() * 500 - 250; s.style.background = PAPER[i % 4]; anim(s, [{ transform: 'none' }, { transform: `translate(${x}px,${y - 16}px) rotate(${t}deg)`, opacity: 1, offset: 0.55 }, { transform: `translate(${x * 1.15}px,${y + 44}px) rotate(${t * 1.7}deg) scale(.3)`, opacity: 0 }], { duration: 560 + Math.random() * 220, easing: 'cubic-bezier(.15,.7,.45,1)' }).onfinish = () => s.remove(); }
 }
 function rise(el, text, dy = -34, side = 0) { if (CALM.matches || !el) return; const s = fly('rise', el.getBoundingClientRect(), text); if (side) s.style.left = el.getBoundingClientRect().left + side + 'px'; anim(s, [{ transform: 'translate(-50%,-50%) scale(.5)', opacity: 0 }, { transform: `translate(-50%,calc(-50% + ${dy * 0.5}px)) scale(1.12)`, opacity: 1, offset: 0.25 }, { transform: `translate(-50%,calc(-50% + ${dy * 0.8}px))`, opacity: 1, offset: 0.7 }, { transform: `translate(-50%,calc(-50% + ${dy}px))`, opacity: 0 }], 850).onfinish = () => s.remove(); }
+
+// La frase de la derrota cuenta lo que ha pasado de verdad
+const epitaph = r => { const s = r.stats; return s.how === 'piedra' ? 'Por una piedra. Una piedra así de pequeña.' : s.how === 'jefe' ? (r.zone >= 8 ? 'Entre los dos se han quedado con el solar.' : `${THEMES[r.zone % 3].boss} se queda con el solar.`) : s.max < 3 ? 'No dio tiempo ni a colgar el cartel.' : s.lost > 3 ? `Se te cayeron ${s.lost} pisos por el camino.` : s.max > 9 ? `${s.max} pisos llegaste a llevar. Qué lástima.` : 'La torre, al suelo. Mañana se abre otra vez.'; };
 
 export class UI {
   constructor(save) { this.save = save; this.tab = 'up'; this.open = false; this.last = {}; this.shownCash = 0; }
@@ -59,8 +63,8 @@ export class UI {
     const row = (k, icon, name, lvl, text, action, cls = '') => `<div class="card ${cls}" data-card="${k}">${icon}<div><b>${name}${lvl ? ` <i>${lvl}</i>` : ''}</b><p>${text}</p></div>${action}</div>`; let h = '';
     if (this.tab === 'up') for (const k in UPGRADES) { const u = UPGRADES[k], l = d.lvl[k] || 0; h += row(k, `<svg class="ic"><use href="#u-${k}"/></svg>`, u.name, `${l}/${u.max}`, u.desc + (l && u.fmt ? `: <em>${u.fmt(l)}</em>` : ''), l >= u.max ? tag('Máximo') : btn('up', k, upCost(k, l))); }
     if (this.tab === 'biz') for (const k in FLOORS) { const f = FLOORS[k], l = d.mast[k] || 0, own = this.has(k); h += row(k, `<img class="ic" alt="" src="${this.thumbs?.[k] || ''}">`, f.name, own ? `${l}/${MASTER.max}` : '', own && l ? `${f.desc} <em>+${Math.round(l * MASTER.per * 100)} %</em>` : f.desc, !own ? btn('biz', k, f.unlock, 'Abrir') : l >= MASTER.max ? tag('Máximo') : btn('mast', k, masterCost(k, l), 'Subir'), own ? '' : 'lock'); }
-    if (this.tab === 'car') for (const k in CARRIERS) { const c = CARRIERS[k]; h += row(k, `<img class="ic" alt="" src="${this.thumbs?.[k] || ''}">`, c.name, '', c.desc, d.carrier === k ? tag('En uso') : d.owned.includes(k) ? `<button class="buy" data-buy="use" data-k="${k}">Usar</button>` : btn('car', k, c.cost)); }
-    const box = $('cards'), y = this.shownTab === this.tab ? box.scrollTop : 0; box.innerHTML = h; box.scrollTop = y; this.shownTab = this.tab;
+    if (this.tab === 'car') for (const k in CARRIERS) { const c = CARRIERS[k]; h += row(k, `<img class="ic" alt="" src="${this.thumbs?.[k] || ''}">`, c.name, `Hasta ${c.cap} pisos`, c.desc, d.carrier === k ? tag('En uso') : d.owned.includes(k) ? `<button class="buy" data-buy="use" data-k="${k}">Usar</button>` : btn('car', k, c.cost)); }
+    const box = $('cards'); box.className = this.tab; const y = this.shownTab === this.tab ? box.scrollTop : 0; box.innerHTML = h; box.scrollTop = y; this.shownTab = this.tab;
     if (seen && was !== open) { const dy = y0 - panel.getBoundingClientRect().top; if (dy) anim(panel, [{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.2,1.15,.35,1)' }); }
     if (fresh) { [...box.children].slice(0, 9).forEach((c, i) => anim(c, [{ transform: 'translateY(22px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, delay: 40 + i * 32, easing: SPRING, fill: 'backwards' })); pop($('tabs').querySelector('.on svg'), 1.45, -14); }
   }
@@ -102,8 +106,8 @@ export class UI {
     const d = this.save.d, gain = Math.round(r.value * r.keep), rec = r.win && gain > (d.best[r.zone] || 0);
     d.capital += gain; d.earned += gain; d.runs++; if (rec) d.best[r.zone] = gain; if (r.win && r.zone === d.zone) d.zone++; this.nextZone = r.win ? r.zone + 1 : r.zone; if (r.win) d.sel = Math.min(d.zone, r.zone + 1); this.save.write();
     $('eTitle').textContent = r.win ? `¡Nivel ${r.zone + 1} superado!` : 'En bancarrota'; $('eValT').textContent = r.win ? 'Valor de tu torre' : 'Valor al caer'; $('eNext').hidden = !r.win; $('eNext').textContent = `Nivel ${r.zone + 2}: ${news(r.zone + 1).toLowerCase()}`; $('eKeepRow').hidden = r.win; $('eRec').hidden = true; $('again').textContent = r.win ? 'Siguiente nivel' : 'Otra más';
-    $('eStats').innerHTML = [['Pisos máx.', r.stats.max], ['Perdidos', r.stats.lost], ['Salvados', r.stats.saved], ['Derribados', r.stats.kills]].map(([a, b]) => `<li><b>${b}</b>${a}</li>`).join('');
-    const st = $('eStack'); st.className = r.floors.length > 12 ? 'many' : ''; st.innerHTML = r.floors.length ? '' : `<p>${r.win ? 'Acabaste sin torre: solo cuenta el efectivo.' : 'Tu torre se vino abajo.'}</p>`; $('eGain').textContent = '+$0'; $('eVal').textContent = '$0'; this.screen('end');
+    $('eStats').innerHTML = [['Pisos', r.stats.max], ['Perdidos', r.stats.lost], ['Salvados', r.stats.saved], ['Derribados', r.stats.kills]].map(([a, b]) => `<li><b>${b}</b>${a}</li>`).join('');
+    const st = $('eStack'); st.className = r.floors.length > 12 ? 'many' : ''; st.innerHTML = r.floors.length ? '' : `<p>${r.win ? 'Sin torre, pero con lo puesto. También vale.' : epitaph(r)}</p>`; $('eGain').textContent = '+$0'; $('eVal').textContent = '$0'; this.screen('end');
     clearInterval(this.iv); const t0 = performance.now(); let shown = 0; this.fin = () => { clearInterval(this.iv); $('eVal').textContent = money(r.value); $('eGain').textContent = '+' + money(gain); $('eRec').hidden = !rec; this.fin = null; if (!$('end').hidden) { pop($('eGain'), 1.22); if (rec) { pop($('eRec'), 1.35, -6); sparks($('eGain'), 20, 1.7); } } };
     this.iv = setInterval(() => { const t = (performance.now() - t0) / 1000, T = 1.5, q = Math.min(1, t / T), k = 1 - (1 - q) ** 3; while (shown < r.floors.length && shown < q * r.floors.length) { const f = r.floors[shown++], s = document.createElement('span'); s.style.background = f.k === 'gym' ? '#c79300' : FLOORS[f.k].color; s.textContent = money(f.value); st.append(s); audio.play('cash'); } $('eVal').textContent = money(r.value * k); $('eGain').textContent = '+' + money(gain * k); if (q >= 1) this.fin?.(); }, 40);
   }

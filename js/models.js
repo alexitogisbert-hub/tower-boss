@@ -327,7 +327,7 @@ export const ENEMY_GEO = {
     return b.build();
   },
   /* Jefes: miden ~2 y se escalan */
-  boss0() { // El Capo del Barrio
+  boss0() { // Don Fajardo, dueño del barrio
     const b = new B(), sk = '#cf8b5c', N0 = '#ff6a00', K = '#221d34', H = [0.07, 1.6];
     for (const s of [-1, 1]) {
       const leg = [s * 0.8, 0.62], arm = [-s * 0.8, 1.5];
@@ -344,7 +344,7 @@ export const ENEMY_GEO = {
     b.dome(0.46, K, 0, 2.24, 0.02, { seg: 18, limb: H }); b.cyl(0.465, 0.465, 0.12, N0, 0, 2.25, 0.02, { seg: 18, limb: H, line: false }); b.lat([[0, 0], [1, 0], [1, 0.1], [0, 0.18]], GOLD, 0, 2.27, 0.38, { sx: 0.36, sy: 0.4, sz: 0.27, rx: -0.28, limb: H }); b.cyl(0.13, 0.13, 0.05, GOLD, 0, 2.5, 0.36, { rx: PI / 2 - 0.6, seg: 12, glow: 0.3, limb: H, line: false }); b.cap(0.035, 0.22, '#e9dcc0', 0.22, 1.73, 0.56, { rx: 1.3, rz: -0.4, seg: 6, limb: H }); b.sph(0.045, '#ff5a1f', 0.27, 1.75, 0.72, { glow: 1, seg: 6, limb: H, line: false });
     return b.build();
   },
-  boss1() { // La Inspectora General
+  boss1() { // Doña Virtudes, inspectora
     const b = new B(), sk = '#f6cfae', T1 = '#1f8f93', H = [0.07, 1.62], GR = '#e9e6f2';
     for (const s of [-1, 1]) {
       const leg = [s * 0.8, 0.62], arm = [-s * 0.8, 1.48];
@@ -362,7 +362,7 @@ export const ENEMY_GEO = {
     const A = [-0.8, 1.48]; b.lat([[0, 0], [0.13, 0], [0.09, 0.2], [0.07, 0.62], [0.12, 0.78], [0.2, 0.9], [0.2, 1.02], [0.1, 1.14], [0, 1.16]], '#b5602c', 0.86, 0.5, 0.42, { limb: A, seg: 14 }); b.box(0.86, 0.26, 0.64, '#6b3416', 0.86, 0.42, 0.42, { limb: A, c: 0.08 }); b.box(0.84, 0.12, 0.62, '#ff3b30', 0.86, 0.26, 0.42, { limb: A, glow: 0.4, c: 0.04 });
     return b.build();
   },
-  boss2() { // El Monopolio: gólem de edificios
+  boss2() { // Monopolio S. A.: gólem de edificios
     const b = new B(), wall = '#46398a', win = ['#ffe27a', '#5ff2ff', '#ff5ad0'], K = '#1a1430', H = [0.05, 1.75];
     const tower = (w, h, d, x, y, z, limb) => {
       b.box(w, h, d, wall, x, y, z, { limb, c: 0.09 }); b.box(w + 0.07, 0.08, d + 0.07, '#6d5bc0', x, y + h / 2 - 0.02, z, { limb, c: 0.03, line: false });

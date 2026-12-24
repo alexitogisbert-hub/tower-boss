@@ -1,5 +1,6 @@
 // Sonido sintetizado: nada que descargar.
-let ac, master, music, noise, on = true, step = 0, next = 0, timer = 0, mode = 0, zone = 0;
+import { Band } from './music.js';
+let ac, band, master, music, noise, on = true, step = 0, next = 0, timer = 0, mode = 0, zone = 0;
 const last = {};
 export const audio = {
   init() {
@@ -10,12 +11,12 @@ export const audio = {
       master = ac.createGain(); master.gain.value = on ? 0.55 : 0; master.connect(comp);
       music = ac.createGain(); music.gain.value = 0.34; music.connect(master);
       noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-      next = ac.currentTime + 0.1; timer = setInterval(sched, 60);
+      band = new Band(ac, music, noise); next = ac.currentTime + 0.1; timer = setInterval(sched, 60);
     } catch { ac = null; }
   },
   set(v) { on = v; if (master) master.gain.setTargetAtTime(v ? 0.55 : 0, ac.currentTime, 0.03); },
   pause(p) { if (ac) p ? ac.suspend() : ac.resume(); },
-  music(m, z = zone) { mode = m; zone = z % 3; },      // 0 menú · 1 partida · 2 jefe · 3 silencio
+  music(m, z = zone) { z %= 3; if (m !== mode || z !== zone) step = 0; mode = m; zone = z; },      // 0 menú · 1 partida · 2 jefe · 3 silencio
   play(name, v = 1) {
     if (!ac || !on || ac.state !== 'running') return;
     const t = ac.currentTime, gap = GAP[name] ?? 0.04; if (t - (last[name] || 0) < gap) return; last[name] = t; SFX[name]?.(t, v);
@@ -26,7 +27,7 @@ function tone(t, f0, f1, dur, type = 'square', g = 0.2, out = master) { const o 
 function hiss(t, dur, freq, g = 0.3, type = 'lowpass', f1 = freq, out = master, q = 0.8) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), a = ac.createGain(); s.buffer = noise; s.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(freq, t); if (f1 !== freq) f.frequency.exponentialRampToValueAtTime(f1, t + dur); a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(f).connect(a).connect(out); s.start(t, Math.random() * 0.8); s.stop(t + dur + 0.02); }
 let combo = 0, comboT = 0;
 const SFX = {
-  cash(t) { combo = t - comboT < 0.5 ? Math.min(combo + 1, 14) : 0; comboT = t; const f = 720 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28, 31, 33][combo] / 12); tone(t, f, f, 0.09, 'triangle', 0.16); tone(t + 0.03, f * 1.5, f * 1.5, 0.08, 'sine', 0.08); },
+  cash(t) { combo = t - comboT < 0.5 ? Math.min(combo + 1, 14) : 0; comboT = t; const f = (zone === 2 ? 784 : 698.5) * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28, 31, 33][combo] / 12); tone(t, f, f, 0.09, 'triangle', 0.16); tone(t + 0.03, f * 1.5, f * 1.5, 0.08, 'sine', 0.08); },
   hit(t, v) { tone(t, 230 * v, 70, 0.1, 'square', 0.13); hiss(t, 0.07, 2400, 0.22); },
   kill(t) { tone(t, 420, 900, 0.09, 'triangle', 0.13); hiss(t, 0.1, 1200, 0.2); },
   land(t) { tone(t, 150, 42, 0.28, 'sine', 0.6); hiss(t, 0.18, 700, 0.4); tone(t + 0.05, 520, 780, 0.16, 'triangle', 0.16); tone(t + 0.12, 780, 1040, 0.2, 'triangle', 0.14); },
@@ -58,16 +59,7 @@ const SFX = {
   tap(t) { tone(t, 500, 760, 0.07, 'triangle', 0.16); },
   deny(t) { tone(t, 180, 140, 0.14, 'square', 0.12); },
 };
-const SCALES = [[0, 3, 5, 7, 10], [0, 2, 5, 7, 9], [0, 3, 6, 7, 10]], ROOT = [110, 98, 82.4], PROG = [[0, 0, 5, 7], [0, 9, 5, 7], [0, 0, 3, -2]];
 function sched() {
   if (!ac || ac.state !== 'running') return; if (next < ac.currentTime) next = ac.currentTime + 0.05;
-  while (next < ac.currentTime + 0.18) {
-    const bpm = mode === 2 ? 150 : mode === 1 ? 128 : 100, s = step % 16, bar = (step >> 4) % 4, root = ROOT[zone] * 2 ** (PROG[zone][bar] / 12), sc = SCALES[zone];
-    if (mode < 3 && on) {
-      if (mode) { if (s % 4 === 0) tone(next, 140, 42, 0.16, 'sine', 0.75, music); if (s % 8 === 4) hiss(next, 0.13, 1800, 0.5, 'highpass', 1800, music); if (s % 2 === 0 || mode === 2) hiss(next, 0.035, 7000, 0.2, 'highpass', 7000, music); }
-      if ([0, 3, 6, 8, 11, 14].includes(s)) tone(next, root, root, 0.18, mode === 2 ? 'sawtooth' : 'triangle', mode ? 0.42 : 0.3, music);
-      const n = (s * 7 + bar * 3) % 11; if (n < (mode ? 5 : 3)) { const f = root * 4 * 2 ** (sc[n % 5] / 12); tone(next, f, f, 0.14, 'square', 0.085, music); }
-    }
-    next += 60 / bpm / 4; step++;
-  }
+  while (next < ac.currentTime + 0.18) next += band.step(next, step++, on ? mode : 3, zone);
 }
