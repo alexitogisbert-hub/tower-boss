@@ -1,6 +1,6 @@
 // Progreso permanente: localStorage siempre, y copia en la cuenta si la página define window.cuenta().
 const KEY = 'imperio-a-cuestas-1';   // nombre antiguo del juego: se mantiene para no perder partidas guardadas
-const fresh = () => ({ v: 1, capital: 0, earned: 0, spent: 0, lvl: {}, mast: {}, biz: [], carrier: 'bici', owned: ['bici'], zone: 0, sel: 0, best: {}, runs: 0, mute: false });
+const fresh = () => ({ v: 1, capital: 0, earned: 0, spent: 0, lvl: {}, mast: {}, biz: [], carrier: 'bici', owned: ['bici'], zone: 0, sel: 0, best: {}, runs: 0, mute: false, whip: false });
 const merge = s => ({ ...fresh(), ...JSON.parse(JSON.stringify(s)) });
 const valid = d => d && d.v === 1 && typeof d.capital === 'number';
 export class Save {

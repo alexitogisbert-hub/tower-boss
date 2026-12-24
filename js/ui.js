@@ -90,6 +90,14 @@ export class UI {
     this.set('val', money(g.value)); if (this.set('flo', `${g.n}/${g.cap}`)) { if (g.n > (this.shownN || 0)) pop($('flo').parentNode, 1.28); this.shownN = g.n; } this.width('hpFill', g.hp / g.maxHp); this.width('trackFill', Math.min(1, g.t / BOSS_AT)); const low = g.hp < g.maxHp * 0.35; if (low !== this.low) { this.low = low; document.querySelector('.hp').classList.toggle('low', low); }
     const vig = Math.max(g.hurtF * 0.8, low && g.state === 'play' ? 0.35 + 0.2 * Math.sin(g.clock * 6) : 0); if (Math.abs(vig - (this.vig || 0)) > 0.02) { this.vig = vig; $('vig').style.opacity = vig.toFixed(2); }
     if (this.hintOn && (g.t > 9 || g.n > 0)) { this.hintOn = false; $('hint').hidden = true; } else if (this.hintOn && hypot(g) > 2 && !this.h2) { this.h2 = true; $('hintT').textContent = 'Golpea y pisa el círculo para construir'; $('hint').classList.add('top'); }
+    if (!this.save.d.whip || this.latK) this.whipTip(g);
+  }
+  // Aviso del latigazo: sale con dos pisos, 14 s por partida, hasta que des el primero. El aro se llena con la carga
+  whipTip(g) {
+    const d = this.save.d; if (g.stats.whips && !d.whip) { d.whip = true; this.save.write(); }
+    const can = !d.whip && g.state === 'play' && g.n > 1 && !g.boss; if (can) this.latAt ||= g.t; const on = can && (g.t - this.latAt < 14 || g.charged), go = on && g.charged, k = on ? go ? g.input.k ? 3 : 2 : 1 : 0;
+    if (k !== this.latK) { this.latK = k; $('lat').hidden = !k; $('lat').classList.toggle('ya', go); if (k) { $('latB').textContent = go ? '¡Ahora!' : 'Latigazo'; $('latT').textContent = go ? k > 2 ? 'Suelta las teclas' : 'Suelta el dedo' : 'Corre en círculo sin parar'; } if (go) pop($('lat').firstElementChild, 1.4); }
+    if (on) $('latR').style.strokeDashoffset = 100 - Math.round((g.chargeK || 0) * 100);
   }
   hint() { this.hintOn = true; this.h2 = false; $('hint').hidden = false; $('hintT').textContent = 'Arrastra el dedo para correr'; $('hint').classList.remove('top'); }
   // En el móvil avisos y gritos comparten la franja bajo el marcador: nunca tapan la torre ni se pisan

@@ -40,7 +40,7 @@ async function boot() {
   const SHOW = [['cafe', 2], ['gym', 1], ['bank', 1], ['casino', 2]];
   function show() { const d = save.d; game.zone = d.sel; game.showcase([...SHOW, ...d.biz.slice(-3).map(k => [k, 1])]); game.face = 0.5; }
   const app = {
-    play(z) { audio.init(); z = Math.min(z, save.d.zone); save.d.sel = z; loadZone(z); game.start(z); ui.boss(false); ui.screen('game'); ui.shownCash = 0; if (save.d.runs < 2) ui.hint(); audio.music(1, z); mode = 'game'; snap = true; },
+    play(z) { audio.init(); z = Math.min(z, save.d.zone); save.d.sel = z; loadZone(z); game.start(z); ui.boss(false); ui.screen('game'); ui.shownCash = ui.latAt = 0; if (save.d.runs < 2) ui.hint(); audio.music(1, z); mode = 'game'; snap = true; },
     menu(open = false) { mode = 'menu'; turn = turnV = 0; ui.open = open; loadZone(save.d.sel); show(); ui.menu(); ui.screen('menu'); audio.music(0, save.d.sel); snap = true; },
     zone(z) { loadZone(z); show(); audio.music(0, z); },
     refresh(type, k) { if (type === 'car' || type === 'use' || type === 'biz') show(); game.applyUpgrades(); fx.burst(0, 4, 3, 24, ['#ffd21f', '#ff3b30', '#ffffff'], 7, 0.24); },
