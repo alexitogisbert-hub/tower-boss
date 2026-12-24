@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Tower Boss</title>
-<link rel="icon" href="img/logo.svg" type="image/svg+xml">
+<link rel="icon" href="img/logo-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="img/logo-180.png">
 <meta name="description" content="Carga con tu propio rascacielos a la espalda y que no se te caiga. Partidas de tres minutos, un solo dedo.">
 <meta property="og:type" content="website">
@@ -46,7 +46,6 @@
   <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 1 22 11.500h-6V16H8v-4.500H2ZM8 18h8v4H8Z"/></symbol>
   <symbol id="i-man" viewBox="0 0 24 24"><path d="M2 1h20v4.500H2ZM12 7a3 3 0 1 1 0 6 3 3 0 0 1 0-6ZM4 7h3v4.200L9.500 14h5L17 11.200V7h3v5.500l-4 4V23h-3v-4.500h-2V23H8v-6.500l-4-4Z"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M5.500 2.500 12 9l6.500-6.500 3 3L15 12l6.500 6.500-3 3L12 15l-6.500 6.500-3-3L9 12 2.500 5.500Z"/></symbol>
-  <symbol id="logo" viewBox="0 0 100 100"><rect x="2.500" y="2.500" width="95" height="95" rx="25" fill="#ff3b30" stroke="#2a1a1f" stroke-width="5"/><g stroke="#2a1a1f" stroke-width="5.500" stroke-linejoin="round"><path d="M17 67h54v21H17z" fill="#fff"/><path d="M22.500 47 74.500 50.600 73.100 71 21.100 67.400z" fill="#27cbb8"/><path d="M27.500 46.500 27 16.500 40.700 27.600 54.300 11 62.600 31 79.300 23.700 72.400 52.900z" fill="#ffcf1f"/></g><path fill="#2a1a1f" d="M27.500 73H39v9.500H27.500zM49 73h11.500v9.500H49zM32.200 53.700l11.500.8-.7 9.500-11.500-.8zM53.700 55.200l11.500.8-.7 9.500-11.500-.8z"/></symbol>
 </svg>
 
 <canvas id="view" aria-label="Escena del juego"></canvas>
@@ -69,7 +68,7 @@
 
 <main id="menu" hidden>
   <header>
-    <svg class="logo" aria-hidden="true"><use href="#logo"/></svg>
+    <img class="logo" src="img/logo.webp" width="384" height="384" alt="">
     <h1><span>Tower</span><span>Boss</span></h1>
     <button id="snd" class="round" aria-label="Sonido"><svg><use href="#i-on"/></svg></button>
   </header>
@@ -98,8 +97,8 @@
 </main>
 
 <div id="pause" hidden><b>En pausa</b><span>Toca para seguir</span></div>
-<div id="wipe" hidden><svg class="logo" aria-hidden="true"><use href="#logo"/></svg></div>
-<div id="load"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg><b>Tower Boss</b><span id="loadT">Levantando la ciudad…</span></div>
+<div id="wipe" hidden><img class="logo" src="img/logo.webp" width="384" height="384" alt=""></div>
+<div id="load"><img class="logo" src="img/logo.webp" width="384" height="384" alt=""><b>Tower Boss</b><span id="loadT">Levantando la ciudad…</span></div>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

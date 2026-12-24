@@ -407,7 +407,7 @@ export function rockGeo() {
   b.ico(0.42, '#9a94a8', 0, 0.2, 0, { sy: 0.8, ry: 0.4 }); b.ico(0.28, '#bdb8ca', 0.32, 0.13, 0.12, { ry: 1.3 }); b.ico(0.2, '#7d778a', -0.3, 0.1, 0.22, { ry: 2 }); b.sph(0.09, '#6fcf5f', -0.12, 0.05, 0.42, { seg: 6, sy: 0.8, line: false }); b.sph(0.07, '#57b64d', 0.02, 0.04, 0.45, { seg: 6, sy: 0.8, line: false });
   return b.build();
 }
-// Corona del campeón: remata la torre al ganar (es la misma del logo)
+// Corona del campeón: remata la torre al ganar
 export function crownGeo() {
   const b = new B(); b.cyl(0.74, 0.66, 0.34, GOLD, 0, 0.2, 0, { seg: 22, gloss: 0.8 }); b.tor(0.68, 0.075, '#ffe27a', 0, 0.06, 0, { rx: PI / 2, seg: 24, glow: 0.3 }); b.cyl(0.6, 0.6, 0.1, '#d3142c', 0, 0.36, 0, { seg: 18, line: false });
   for (let i = 0; i < 6; i++) { const a = i * PI / 3, x = Math.cos(a), z = Math.sin(a); b.cone(0.27, 0.62, GOLD, x * 0.6, 0.62, z * 0.6, { seg: 6, gloss: 0.8 }); b.sph(0.13, i % 2 ? '#ff3b30' : '#ffffff', x * 0.62, 0.98, z * 0.62, { seg: 10 }); b.sph(0.095, i % 2 ? '#27e0d0' : '#ff3b30', Math.cos(a + PI / 6) * 0.72, 0.24, Math.sin(a + PI / 6) * 0.72, { seg: 9, line: false }); }
