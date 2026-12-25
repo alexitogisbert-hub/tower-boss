@@ -2,19 +2,21 @@
 import { PLACES } from './places.js';
 import { SELVA } from './selva.js';
 
-// at: casilla del mapa (la plaza de siempre es 0,0 y el norte va en negativo; nunca al sur, que taparía al jugador)
-// price: lo que cuesta el solar · hard: nivel (desde 0) al que equivale su batalla; sube despacio · boss: quién la defiende · wild: quién entra además de los de siempre [tipo, peso, desde la oleada, 0]
+// at: dónde cae, en metros (la plaza de siempre es 0,0 y el norte va en negativo). Las calles que los unen están en streets.js
+// casas: en los sitios cuyas casas no pegan en tierra firme, qué se pone en su lugar (letras de solidos)
+// arco: colores de la puerta por la que se entra
+// price: lo que cuesta el sitio · hard: nivel (desde 0) al que equivale su batalla; sube despacio · boss: quién la defiende · wild: quién entra además de los de siempre [tipo, peso, desde la oleada, 0]
 export const LANDS = [
   { at: [0, 0], th: PLACES[0] },
-  { at: [0, -1], th: SELVA, price: 15000, hard: 8, boss: [3], wild: [['mono', 4, 0, 0]], news: 'Que no se te suban los monos' },
-  { at: [1, 0], th: PLACES[3], price: 25000, hard: 7.7, boss: [0, 1], news: 'Aquí mandan dos' },
-  { at: [-1, 0], th: PLACES[7], price: 40000, hard: 8.5, boss: [2], news: 'La playa no es pública' },
-  { at: [1, -1], th: PLACES[4], price: 60000, hard: 8.8, boss: [3], wild: [['mono', 3, 0, 0]], news: 'Han subido los monos' },
-  { at: [-1, -1], th: PLACES[6], price: 85000, hard: 9.1, boss: [1, 2], news: 'Todo lo que entra, paga' },
-  { at: [0, -2], th: PLACES[5], price: 115000, hard: 9.4, boss: [0, 3], news: 'La función acaba mal' },
-  { at: [1, -2], th: PLACES[2], price: 150000, hard: 9.7, boss: [2, 1], news: 'Hoy no se duerme' },
-  { at: [-1, -2], th: PLACES[1], price: 200000, hard: 10, boss: [3, 2], news: 'Se acabaron los favores' },
-  { at: [0, -3], th: PLACES[8], price: 260000, hard: 10.4, boss: [2, 3], news: 'La última parcela que queda' },
+  { at: [-14, -160], th: SELVA, price: 15000, hard: 8, boss: [3], wild: [['mono', 4, 0, 0]], news: 'Que no se te suban los monos' },
+  { at: [48, -314], th: PLACES[3], arco: ['#8a4f2a', '#ffe2a8'], price: 25000, hard: 7.7, boss: [0, 1], news: 'Aquí mandan dos' },
+  { at: [-72, -316], th: PLACES[7], arco: ['#18a5b8', '#ffffff'], casas: ['A', 'C'], price: 40000, hard: 8.5, boss: [2], news: 'La playa no es pública' },
+  { at: [56, -470], th: PLACES[4], arco: ['#8f5433', '#ffffff'], price: 60000, hard: 8.8, boss: [3], wild: [['mono', 3, 0, 0]], news: 'Han subido los monos' },
+  { at: [-64, -472], th: PLACES[6], arco: ['#3a4149', '#ffb52e'], price: 85000, hard: 9.1, boss: [1, 2], news: 'Todo lo que entra, paga' },
+  { at: [-6, -626], th: PLACES[5], arco: ['#ff3f7e', '#ffe23d'], price: 115000, hard: 9.4, boss: [0, 3], news: 'La función acaba mal' },
+  { at: [54, -780], th: PLACES[2], arco: ['#3b2f6d', '#5ff2ff'], price: 150000, hard: 9.7, boss: [2, 1], news: 'Hoy no se duerme' },
+  { at: [-66, -782], th: PLACES[1], arco: ['#2d2a4a', '#f0cf7a'], price: 200000, hard: 10, boss: [3, 2], news: 'Se acabaron los favores' },
+  { at: [-4, -936], th: PLACES[8], arco: ['#5d6382', '#5ff2ff'], casas: ['M', 'B'], price: 260000, hard: 10.4, boss: [2, 3], news: 'La última parcela que queda' },
 ];
 export const CITY = 10;   // en el selector del menú, tu ciudad va detrás del nivel 10
 

@@ -48,12 +48,12 @@ const D = {
   /* Arranque */
   'Este navegador no puede mostrar gráficos 3D (WebGL). Prueba con Chrome o Safari actualizados.': 'This browser can’t show 3D graphics (WebGL). Try an up-to-date Chrome or Safari.', 'No se pudo iniciar el juego. Recarga la página para volver a intentarlo.': 'The game couldn’t start. Reload the page to try again.',
   /* Tu ciudad */
-  'Tu ciudad': 'Your city', 'Entrar': 'Go in', '{} sin recoger': '{} to collect', 'Una plaza y un solar en venta': 'One square and a plot for sale', '{} de {} zonas': '{} of {} zones',
+  'Tu ciudad': 'Your city', 'Entrar': 'Go in', '{} sin recoger': '{} to collect', 'Hay sitios en venta': 'There are places for sale', '{} de {} zonas': '{} of {} zones',
   'Se vende': 'For sale', 'La Selva': 'The Jungle', 'Don Gorilón': 'Don Gorilla', 'Este árbol es suyo. Y el de al lado': 'This tree is his. So is that one', 'Que no se te suban los monos': "Don't let the monkeys climb you",
   'Aquí mandan dos': 'Two bosses run this place', 'La playa no es pública': 'This beach is not public', 'Han subido los monos': 'The monkeys came up too', 'Todo lo que entra, paga': 'Everything that comes in pays', 'La función acaba mal': 'The show ends badly',
   'Hoy no se duerme': 'No sleep tonight', 'Se acabaron los favores': 'No more favours', 'La última parcela que queda': 'The last plot left', '¡Revancha ganada!': 'Rematch won!', '¡{} es tuya!': '{} is yours!',
   'Esta torre es mejor: se queda en {}': 'This tower is better: it stays in {}', 'En {} sigue tu mejor torre': 'Your best tower is still in {}', '{} sigue siendo tuya': '{} is still yours', 'Tu torre se queda allí y te da dinero': 'Your tower stays there and earns you money', '{} sigue levantada: el jefe te espera': '{} is still standing: the boss is waiting',
-  'Se abre la valla: ahora el mapa es tuyo': 'The fence comes down: now the map is yours', 'Ver mi ciudad': 'See my city', '¡GIRA!': 'SPIN!', '¡FUERA!': 'OFF!', '¡GIRA Y TÍRALO!': 'SPIN HIM OFF!',
+  'Se abre la valla: ahora el mapa es tuyo': 'The fence comes down: now the map is yours', 'Ver mi ciudad': 'See my city', 'Se abre la valla': 'The fence is open', 'Sal a la calle: hay sitios en venta': 'Hit the street: there are places for sale', '¡GIRA!': 'SPIN!', '¡FUERA!': 'OFF!', '¡GIRA Y TÍRALO!': 'SPIN HIM OFF!',
   'Torre nueva': 'New tower', 'Mejor que la que había': 'Better than the old one', 'Tu torre se queda aquí': 'Your tower stays here', 'Y te da dinero aunque no juegues': "And it earns money while you're away", 'La ciudad es tuya': 'The city is yours',
   'Entera. De punta a punta': 'All of it. End to end', 'Ya casi es tuya: queda el jefe': 'Almost yours: just the boss left', '+1 PISO': '+1 FLOOR', 'LLENO': 'FULL', '¡A POR ÉL!': 'GET HIM!',
   'Revancha': 'Rematch', 'SUBIR TORRE': 'RAISE TOWER',

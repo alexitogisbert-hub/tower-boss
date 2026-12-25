@@ -28,8 +28,6 @@ const OUT = {
     for (let i = 0; i < 420; i++) { x.fillStyle = `rgba(255,255,255,${0.3 + r() * 0.7})`; x.beginPath(); x.arc((r() - 0.5) * SIZE, (r() - 0.5) * SIZE, 0.04 + r() * r() * 0.13, 0, 7); x.fill(); } const rim = (d, c, k) => { x.fillStyle = c; x.beginPath(); for (let i = 0; i < 140; i++) { const a = i / 140 * TAU; x.lineTo(Math.cos(a) * (d + Math.sin(a * 9) * k + Math.sin(a * 23 + 1) * k), Math.sin(a) * (d + Math.sin(a * 9) * k + Math.sin(a * 23 + 1) * k)); } x.fill(); }; rim(36.4, '#4d5273', 0.45); rim(35.4, h.th.out, 0.45); for (let i = 0; i < 26; i++) { const a = r() * TAU, d = 32.6 + r() * 1.8; crater(h, Math.cos(a) * d, Math.sin(a) * d, 0.35 + r() * 0.7); } },
 };
 OUT.granito = OUT.disco = OUT.losa;
-// Solar sin construir: tierra pisada, rodadas y la plaza marcada con cal
-OUT.solar = h => { const { x, dk, lt, ring } = h; x.fillStyle = '#d3a56b'; x.fillRect(-60, -60, 120, 120); blots(h, 190, 0, 60, 3, [dk(0.06, '110,60,20'), lt(0.08), dk(0.08, '110,60,20')]); trail(h, 5, P => twin(x, P, 0.75, dk(0.15, '110,60,20'), 0.34)); ring(24.6, 0.3, lt(0.55)); x.setLineDash([1.6, 1.1]); ring(30, 0.3, lt(0.5)); ring(6.2, 0.26, lt(0.55)); x.setLineDash([]); };
 OUT.selva = h => { blots(h, 170, 30, 60, 3.4, ['rgba(30,90,50,.13)', h.lt(0.07), 'rgba(30,90,50,.1)', 'rgba(210,235,120,.12)']); };
 
 /* ---- Piso de la plaza (radio 23,4) ---- */
@@ -122,33 +120,34 @@ const ROSE = {
 };
 
 // size: lado del trozo que se pinta · cross: distancia entre avenidas paralelas, en la ciudad, donde se cruzan las de varias zonas · bare: solo el suelo y las avenidas
-export function paintGround(th, z, spots, { size = SIZE, px = 2048, cross = 0, bare = false, out = th.floor } = {}) {
-  const k = px / size, dk = (a, c = '40,18,40') => `rgba(${c},${a})`, lt = a => `rgba(255,255,255,${a})`, F = th.floor, dirt = th.dirt;
+// gates: en tu ciudad cada sitio es una isla en medio de las calles: solo se pinta hasta la acera, con una boca por cada calle que llega (ángulos)
+export function paintGround(th, z, spots, { px = 2048, gates = null } = {}) {
+  const k = px / SIZE, dk = (a, c = '40,18,40') => `rgba(${c},${a})`, lt = a => `rgba(255,255,255,${a})`, F = th.floor, dirt = th.dirt;
   return canvasTex(px, px, x => {
-    const r = rng(77 + z); x.fillStyle = th.out; x.fillRect(0, 0, px, px); x.translate(px / 2, px / 2); x.scale(k, k);
+    const r = rng(77 + z), A = gates || [0, 1, 2, 3].map(q => PI / 4 + q * PI / 2); if (!gates) { x.fillStyle = th.out; x.fillRect(0, 0, px, px); } x.translate(px / 2, px / 2); x.scale(k, k);
     const disc = (rad, c) => { x.fillStyle = c; x.beginPath(); x.arc(0, 0, rad, 0, TAU); x.fill(); };
     const ring = (rad, w, c) => { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); x.arc(0, 0, rad, 0, TAU); x.stroke(); };
     // Baldosa: cara plana, luz arriba a la izquierda y sombra abajo a la derecha
     const slab = (i, j, s, c, a) => { x.globalAlpha = a; x.fillStyle = c; x.fillRect(i, j, s, s); x.globalAlpha = 1; const e = s * 0.045; x.fillStyle = lt(0.2); x.fillRect(i, j, s, e); x.fillRect(i, j, e, s); x.fillStyle = dk(0.11); x.fillRect(i, j + s - e, s, e); x.fillRect(i + s - e, j, e, s); };
-    const h = { x, th, r, dk, lt, disc, ring, slab }; OUT[out](h);
+    const h = { x, th, r, dk, lt, disc, ring, slab };
     // calles en diagonal, para la lectura isométrica
-    x.save(); x.rotate(PI / 4);
-    const V = cross ? [-cross, 0, cross] : [0], strip = (o, w, c) => { x.fillStyle = c; for (const q of V) x.fillRect(q + o - w / 2, -60, w, 120); for (const q of V) x.fillRect(-60, q + o - w / 2, 120, w); };
+    if (!gates) { OUT[F](h); x.save(); x.rotate(PI / 4);
+    const V = [0], strip = (o, w, c) => { x.fillStyle = c; x.fillRect(o - w / 2, -60, w, 120); x.fillRect(-60, o - w / 2, 120, w); };
     strip(0, 15.4, dk(0.16)); strip(0, 15, th.walk);
     if (th.pier) { x.fillStyle = dk(0.2); for (let i = -60; i < 60; i += 0.7) for (const q of V) { x.fillRect(q - 7.5, i, 15, 0.07); x.fillRect(i, q - 7.5, 0.07, 15); } }
     strip(0, 11.5, dk(dirt ? 0.08 : 0.22)); strip(0, 11, th.road);
     if (dirt) { for (const s of [-3.4, -2.1, 2.1, 3.4]) strip(s, 0.4, dk(0.12, dirt)); } else { x.fillStyle = th.mark; for (let i = -60; i < 60; i += 3) for (const q of V) { x.fillRect(q - 0.14, i, 0.28, 1.6); x.fillRect(i, q - 0.14, 1.6, 0.28); } }
-    x.restore(); if (bare) return;
+    x.restore(); }
     // anillo de calzada y acera con losas
     disc(31.7, dk(0.16)); disc(31.5, th.walk); if (!dirt) { x.strokeStyle = dk(0.12); x.lineWidth = 0.07; for (let i = 0; i < 100; i++) { const a = i / 100 * TAU; x.beginPath(); x.moveTo(Math.cos(a) * 30, Math.sin(a) * 30); x.lineTo(Math.cos(a) * 31.5, Math.sin(a) * 31.5); x.stroke(); } }
     disc(30.2, dk(dirt ? 0.14 : 0.3)); disc(30, th.road); if (!dirt) { ring(29.4, 0.12, th.mark); ring(25.2, 0.12, th.mark); }
     for (let i = 0; i < 70; i++) { const a = r() * TAU, d = 25 + r() * 4.6; x.fillStyle = r() < 0.5 ? lt(0.05) : dk(0.07); x.beginPath(); x.ellipse(Math.cos(a) * d, Math.sin(a) * d, 0.4 + r() * 1.3, 0.2 + r() * 0.4, a + PI / 2, 0, TAU); x.fill(); }
-    if (dirt) { for (const d of [25.6, 26.95, 27.95, 29.3]) ring(d, 0.4, dk(0.12, dirt)); for (let q = 0; q < 4; q++) { x.save(); x.rotate(PI / 4 + q * PI / 2); x.fillStyle = th.road; x.fillRect(29.2, -5.5, 3, 11); x.restore(); } }
+    if (dirt) { for (const d of [25.6, 26.95, 27.95, 29.3]) ring(d, 0.4, dk(0.12, dirt)); for (const a of A) { x.save(); x.rotate(a); x.fillStyle = th.road; x.fillRect(29.2, -5.5, 3, 11); x.restore(); } }
     else {
       x.strokeStyle = th.mark; x.lineWidth = 0.28; x.setLineDash([1.8, 1.8]); x.beginPath(); x.arc(0, 0, 27.4, 0, TAU); x.stroke(); x.setLineDash([]);
-      for (let q = 0; q < 4; q++) { x.save(); x.rotate(PI / 4 + q * PI / 2); x.fillStyle = th.mark; for (let i = -5; i <= 5; i++) x.fillRect(25, i * 1.0 - 0.28, 4.6, 0.56); x.restore(); }
+      for (const a of A) { x.save(); x.rotate(a); x.fillStyle = th.mark; for (let i = -5; i <= 5; i++) x.fillRect(25, i * 1.0 - 0.28, 4.6, 0.56); x.restore(); }
       // bocas de las avenidas: la calzada corta la acera, con ceda el paso para el que entra
-      for (let q = 0; q < 4; q++) { x.save(); x.rotate(PI / 4 + q * PI / 2); x.fillStyle = th.road; x.fillRect(29.2, -5.5, 3, 11); x.fillStyle = th.mark; x.fillRect(30.4, -0.14, 1.8, 0.28); for (let i = 0; i < 4; i++) x.fillRect(30.4, -5.1 + i * 1.25, 0.42, 0.8); x.restore(); }
+      for (const a of A) { x.save(); x.rotate(a); x.fillStyle = th.road; x.fillRect(29.2, -5.5, 3, 11); x.fillStyle = th.mark; x.fillRect(30.4, -0.14, 1.8, 0.28); for (let i = 0; i < 4; i++) x.fillRect(30.4, -5.1 + i * 1.25, 0.42, 0.8); x.restore(); }
       for (let i = 0; i < 6; i++) { const a = 0.3 + i * 1.05, X = Math.cos(a) * 26.3, Y = Math.sin(a) * 26.3; x.fillStyle = dk(0.4); x.beginPath(); x.arc(X, Y, 0.62, 0, TAU); x.fill(); x.fillStyle = lt(0.16); x.beginPath(); x.arc(X, Y, 0.5, 0, TAU); x.fill(); x.fillStyle = dk(0.4); for (let j = -1; j < 2; j++) x.fillRect(X - 0.32, Y + j * 0.22 - 0.05, 0.64, 0.1); }
     }
     // bordillo y plaza
@@ -179,4 +178,46 @@ function historia({ x, th, dk, lt, ring }, z) {
   if (z === 1) en(2.7, 18, () => { tiza('#ffffff'); x.strokeRect(-1.2, -1.2, 2.4, 2.4); for (const i of [-0.4, 0.4]) { x.beginPath(); x.moveTo(i, -1.2); x.lineTo(i, 1.2); x.moveTo(-1.2, i); x.lineTo(1.2, i); x.stroke(); } x.font = '0.8px "Permanent Marker", cursive'; [['X', 0, 0], ['O', -1, -1], ['X', 1, -1], ['O', 1, 1], ['X', -1, 1], ['O', 0, -1]].forEach(([t, a, b]) => x.fillText(t, a * 0.8, b * 0.8 + 0.05)); }, 0.2);
   if (z === 2) for (let i = 0; i < 7; i++) en(r() * 6.28, 9 + r() * 12, () => { const c = i % 2 ? '255,90,208' : '95,242,255', g = x.createRadialGradient(0, 0, 0.1, 0, 0, 1.5); g.addColorStop(0, `rgba(${c},.3)`); g.addColorStop(1, `rgba(${c},.05)`); x.fillStyle = g; x.beginPath(); x.ellipse(0, 0, 1.5, 0.7, 0, 0, 7); x.ellipse(0.9, 0.5, 0.7, 0.35, 0.4, 0, 7); x.fill(); });
   x.globalAlpha = 1; x.lineCap = 'butt';
+}
+
+/* ================= Tu ciudad: el suelo que hay entre un sitio y otro ================= */
+export const TILE = 12, LANE = 8.4;   // metros que mide el dibujo del suelo y el de la calle antes de repetirse
+const wrap = (x, X, Y, go) => { for (const a of [-TILE, 0, TILE]) for (const b of [-TILE, 0, TILE]) if (Math.abs(X + a - TILE / 2) < TILE && Math.abs(Y + b - TILE / 2) < TILE) { x.save(); x.translate(X + a, Y + b); go(); x.restore(); } };
+// Acera de la ciudad o la tierra, la nieve, la hierba… que cada sitio extiende a su alrededor
+export function paintTile(th) {
+  const px = 512, t = canvasTex(px, px, x => {
+    const r = rng(907), dk = (a, c = '40,18,40') => `rgba(${c},${a})`, lt = a => `rgba(255,255,255,${a})`, F = th.floor, many = (n, go) => { for (let i = 0; i < n; i++) { const s = r(), q = r() * 3; wrap(x, r() * TILE, r() * TILE, () => { x.rotate(q); go(s, i); }); } };
+    x.scale(px / TILE, px / TILE); x.fillStyle = th.out; x.fillRect(0, 0, TILE, TILE);
+    if (F === 'losa' || F === 'granito' || F === 'disco') { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) & 1 ? lt(0.05 + r() * 0.03) : dk(0.03 + r() * 0.03); x.fillRect(i * 3, j * 3, 3, 3); x.strokeStyle = dk(0.07); x.lineWidth = 0.06; x.strokeRect(i * 3, j * 3, 3, 3); } return; }
+    const c = { selva: '20,80,40', carpa: '20,90,50', nieve: '110,160,215', tierra: '120,40,10', arena: '150,100,40', hormigon: '40,50,60', luna: '30,32,70' }[F];
+    many(26, (s, i) => { const R = 0.8 + s * 1.7, g = x.createRadialGradient(0, 0, 0, 0, 0, R), k = i % 2 ? c : '255,255,255', a = i % 2 ? 0.13 : F === 'nieve' ? 0.5 : 0.09; g.addColorStop(0, `rgba(${k},${a})`); g.addColorStop(0.5, `rgba(${k},${a})`); g.addColorStop(1, `rgba(${k},0)`); x.scale(1, 0.55); x.fillStyle = g; x.beginPath(); x.arc(0, 0, R, 0, 7); x.fill(); });
+    if (F === 'selva' || F === 'carpa') many(150, (s, i) => { x.rotate(-0.8); x.strokeStyle = i % 3 ? dk(0.2, c) : 'rgba(220,245,130,.4)'; x.lineWidth = 0.07; x.beginPath(); for (const q of [-0.14, 0, 0.14]) { x.moveTo(q, 0.12); x.lineTo(q * 2.1, -0.16 - s * 0.16); } x.stroke(); });
+    if (F === 'carpa') many(40, (s, i) => { x.fillStyle = ['#ffffff', '#ffe23d', '#ff8fc4'][i % 3]; x.beginPath(); x.arc(0, 0, 0.1, 0, 7); x.fill(); });
+    if (F === 'tierra') many(9, s => { x.strokeStyle = dk(0.2, c); x.lineWidth = 0.06; x.beginPath(); x.moveTo(-0.9, 0); x.lineTo(-0.3, 0.2 * s); x.lineTo(0.2, -0.15); x.lineTo(0.9, 0.25); x.moveTo(-0.3, 0.2 * s); x.lineTo(-0.1, 0.7); x.stroke(); });
+    if (F === 'arena') many(34, s => { x.strokeStyle = s > 0.5 ? lt(0.35) : dk(0.12, c); x.lineWidth = 0.07; x.rotate(-0.6); x.beginPath(); x.moveTo(-0.5, 0); x.quadraticCurveTo(-0.25, -0.16, 0, 0); x.quadraticCurveTo(0.25, 0.16, 0.5, 0); x.stroke(); });
+    if (F === 'luna') many(11, s => crater({ x, dk, lt }, 0, 0, 0.25 + s * 0.6));
+    if (F === 'hormigon') { x.strokeStyle = dk(0.2); x.lineWidth = 0.09; for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) x.strokeRect(i * 6, j * 6, 6, 6); }
+  }, { aniso: 8 }); t.wrapS = t.wrapT = T.RepeatWrapping; return t;
+}
+// Un tramo de calle a lo ancho: acera, bordillo y dos carriles; en los sitios de tierra, un camino con rodadas
+export function paintRoad(th) {
+  const W = LANE * 2, t = canvasTex(1024, 512, x => {
+    const r = rng(331), dk = (a, c = '40,18,40') => `rgba(${c},${a})`, lt = a => `rgba(255,255,255,${a})`, dirt = th.dirt; x.scale(1024 / W, 512 / LANE); x.translate(W / 2, 0); const col = (q, w, c) => { x.fillStyle = c; x.fillRect(q - w / 2, -1, w, LANE + 2); };
+    if (dirt) { for (let i = 0; i < 9; i++) { x.globalAlpha = 0.16; col(0, 13.4 - i * 0.42, th.road); } x.globalAlpha = 1; col(0, 9.6, th.road); for (const s of [-3.3, -2, 2, 3.3]) col(s, 0.42, dk(0.13, dirt)); }
+    else {
+      col(0, W, dk(0.16)); col(0, W - 0.3, th.walk); x.strokeStyle = dk(0.12); x.lineWidth = 0.06; for (let y = 0; y < LANE - 0.01; y += LANE / 6) for (const s of [-1, 1]) { x.beginPath(); x.moveTo(s * 5.7, y); x.lineTo(s * W / 2, y); x.stroke(); } for (const s of [-1, 1]) { x.beginPath(); x.moveTo(s * 7, 0); x.lineTo(s * 7, LANE); x.stroke(); }
+      col(0, 11.6, dk(0.3)); for (const s of [-1, 1]) col(s * 5.86, 0.12, lt(0.4)); col(0, 11, th.road); for (const s of [-1, 1]) col(s * 5.1, 0.12, th.mark); x.fillStyle = th.mark; for (let i = 0; i < 3; i++) x.fillRect(-0.14, 0.6 + i * LANE / 3, 0.28, 1.6);
+    }
+    for (let i = 0; i < 16; i++) { x.fillStyle = r() < 0.5 ? lt(0.05) : dk(0.07); x.beginPath(); x.ellipse((r() - 0.5) * 8.6, 1.3 + r() * (LANE - 2.6), 0.2 + r() * 0.3, 0.4 + r() * 0.8, 0, 0, 7); x.fill(); }
+  }, { aniso: 8 }); t.wrapT = T.RepeatWrapping; return t;
+}
+// Paso de cebra
+export const paintZebra = th => canvasTex(256, 64, x => { x.fillStyle = th.mark; for (let i = 0; i < 11; i++) x.fillRect(4 + i * 23, 4, 13, 56); }, { aniso: 8 });
+// Hasta dónde llega el suelo de un sitio: entero alrededor de su plaza y, según te alejas, manchas cada vez más sueltas. road: distancia a la calle más cercana
+export const REACH = 172;
+export function paintMask(seed, road) {
+  const t = canvasTex(1024, 1024, x => {
+    const r = rng(seed); x.fillStyle = '#000'; x.fillRect(0, 0, 1024, 1024); x.scale(1024 / REACH, 1024 / REACH); x.translate(REACH / 2, REACH / 2); x.fillStyle = '#fff'; x.beginPath(); for (let i = 0; i < 90; i++) { const a = i / 90 * TAU, d = 43 + Math.sin(a * 7 + seed) * 1.6 + Math.sin(a * 17) * 1.3 + r(); x.lineTo(Math.cos(a) * d, Math.sin(a) * d); } x.fill();
+    for (let i = 0; i < 1700; i++) { const a = r() * TAU, d = 40 + Math.sqrt(r()) * 42, k = (83 - d) / 42, X = Math.cos(a) * d, Y = Math.sin(a) * d, on = road(X, Y) < 4.6, R = (0.35 + 2.7 * k * k) * (0.6 + r() * 0.8) * (on ? 0.66 : 1), q = r(); if (q > k ** 1.5 * (on ? 0.75 : 1.15) + 0.03) continue; for (let j = 0; j < 4; j++) { x.beginPath(); x.ellipse(X + (r() - 0.5) * R * 1.5, Y + (r() - 0.5) * R * 1.1, R * (0.5 + r() * 0.5), R * (0.3 + r() * 0.4), 0, 0, 7); x.fill(); } }
+  }); t.colorSpace = T.NoColorSpace; return t;
 }

@@ -139,6 +139,7 @@ const pine = (b, k = 1) => { b.cyl(0.18 * k, 0.24 * k, 0.7 * k, '#7a4a2a', 0, 0.
 const mound = (b, x, z, R, h = 0.5) => b.sph(R, '#ffffff', x, 0, z, { seg: 11, sy: h, gloss: 0 });
 const LUCES = ['#ff3b30', '#ffd21f', '#36c26e', '#4f9dff'];
 const SIERRA = {
+  toque(b, x, z, w, h, d, r, t, beat) { if (t < 0.12) return; b.at(x, 0, z, PI / 4); b.def = { limb: [beat, 0] }; b.box(w + 0.5, 0.22 + t * 0.42, d + 0.5, '#ffffff', 0, h + 0.3 + t * 0.2, 0, { c: 0.18, gloss: 0 }); const side = skin(b, w, d); for (const f of [0, 1]) for (let i = 0; i < 7; i++) if (r() < t + 0.2) side(f, 0.15, 0.3 + r() * 0.5, 0.13, '#d9f3ff', (i / 6 - 0.5) * (f ? d : w) * 0.94, h - 0.2, 0.2, { c: 0, glow: 0.3, line: false }); b.def = {}; b.at(); },
   casa(c) {
     const { b, x, z, r, r2, dist } = c, beat = open(c), w = 5.6 + r() * 1.2, d = 5.6 + r() * 1.2, h = 2.9 + r() * 1.7, col = of(['#a5663c', '#8f5433', '#b87a48', '#c9402f', '#3f7f9c'], r() * 5), side = skin(b, w, d), far = dist > 56, H = 2.6 + r() * 0.8, L = Math.hypot(w / 2 + 0.7, H * (w / 2 + 0.7) / (w / 2)), t = Math.atan2(H, w / 2);
     b.box(w, h, d, col, 0, h / 2, 0, { c: 0.05 }); prism(b, w, H, d, col, 0, h, 0); for (const s of [-1, 1]) b.box(L, 0.5, d + 1.3, '#ffffff', s * (w / 4 + 0.35), h + H / 2 - 0.02, 0, { c: 0.16, rz: -s * t }); b.box(0.9, 0.42, d + 1.34, '#ffffff', 0, h + H + 0.24, 0, { c: 0.16 });

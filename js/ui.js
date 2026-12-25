@@ -80,7 +80,7 @@ export class UI {
     if (seen && was !== open) { const dy = y0 - panel.getBoundingClientRect().top; if (dy) anim(panel, [{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.2,1.15,.35,1)' }); }
     if (fresh) { [...box.children].slice(0, 9).forEach((c, i) => anim(c, [{ transform: 'translateY(22px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, delay: 40 + i * 32, easing: SPRING, fill: 'backwards' })); pop($('tabs').querySelector('.on svg'), 1.45, -14); }
   }
-  cityLine() { const c = this.save.d.city, m = c.z.reduce((a, z) => a + Math.floor(bank(z)), 0); return m > 99 ? t('{} sin recoger', money(m)) : c.z.length < 2 ? t('Una plaza y un solar en venta') : t('{} de {} zonas', c.z.length, LANDS.length); }
+  cityLine() { const c = this.save.d.city, m = c.z.reduce((a, z) => a + Math.floor(bank(z)), 0); return m > 99 ? t('{} sin recoger', money(m)) : c.z.length < 2 ? t('Hay sitios en venta') : t('{} de {} zonas', c.z.length, LANDS.length); }
   buy(type, k, btn) {
     const d = this.save.d, cost = { up: () => upCost(k, d.lvl[k] || 0), mast: () => masterCost(k, d.mast[k] || 0), biz: () => FLOORS[k].unlock, car: () => CARRIERS[k].cost, use: () => 0 }[type]();
     if (cost > d.capital) { audio.play('deny'); shake(btn); shake($('capital')); anim($('capital'), [{ color: '#c4160d' }, { color: '#c4160d', offset: 0.6 }, {}], 600); return; } d.capital -= cost; d.spent += cost;

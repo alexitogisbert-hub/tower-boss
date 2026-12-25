@@ -18,19 +18,18 @@ export const paintSky = (x, top, haze) => { const g = x.createLinearGradient(0, 
 const sky = th => canvasTex(4, 256, x => paintSky(x, th.sky, th.haze));
 export const wipeOut = g => g.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.dispose?.(); if (!o.material.userData.shared) { o.material.map?.dispose(); o.material.dispose(); } } });   // libera la memoria de un escenario
 
-export const STEP = 60;   // distancia entre plazas vecinas en la ciudad: sus rotondas se tocan
-const busy = (x, z) => { const a = Math.abs(x), b = Math.abs(z); return Math.hypot(STEP - Math.max(a, b), Math.min(a, b)) < 31.8; };   // ahí cae la calle de la plaza vecina
-/* Lo que rodea una plaza. Lo comparten los niveles y las zonas de la ciudad (town.js), que dejan huecos para pasar de una a otra */
-export function dress(c, K, gap) {
-  const { near, r, r2, th, spots } = c;
-  for (let i = 0; i < 30; i++) { const a = i / 30 * PI * 2, front = Math.sin(a) > 0.35; if (Math.abs(((a + PI / 4) % (PI / 2)) - 0) < 0.2 || Math.abs(((a + PI / 4) % (PI / 2)) - PI / 2) < 0.2) continue; const a2 = a + (r2() - 0.5) * 0.09, d2 = 33.7 - r2() * 1.1, x = Math.cos(a2) * d2, zz = Math.sin(a2) * d2; if (gap && busy(x, zz)) continue; if (i % 3 === 0 && !front) { K.farola(near, x, zz, th); spots.push([x, zz, 0.8]); } else { const k = front ? 0.55 + r() * 0.2 : 0.9 + r() * 0.5; K.planta(near, x, zz, k, r2, front, th); spots.push([x, zz, 1.9 * k, 0.36]); } }
+/* Lo que rodea una plaza. Lo comparten los niveles y los sitios de tu ciudad (town.js), que dejan libres las calles que llegan. ways: hacia dónde salen (ángulos) · gates: qué tramos de valla se abren */
+// Va por pasos (yield) para poder repartirlo entre fotogramas
+export function* dress(c, K, city) {
+  const { near, r, r2, th, spots } = c, gap = !!city, busy = (x, z) => city.ways.some(a => { const u = Math.cos(a), v = Math.sin(a); return x * u + z * v > 0 && Math.abs(z * u - x * v) < 9; });
+  for (let i = 0; i < 30; i++) { const a = i / 30 * PI * 2, front = Math.sin(a) > 0.35; if (!gap && (Math.abs(((a + PI / 4) % (PI / 2)) - 0) < 0.2 || Math.abs(((a + PI / 4) % (PI / 2)) - PI / 2) < 0.2)) continue; const a2 = a + (r2() - 0.5) * 0.09, d2 = 33.7 - r2() * 1.1, x = Math.cos(a2) * d2, zz = Math.sin(a2) * d2; if (gap && busy(x, zz)) continue; if (i % 3 === 0 && !front) { K.farola(near, x, zz, th); spots.push([x, zz, 0.8]); } else { const k = front ? 0.55 + r() * 0.2 : 0.9 + r() * 0.5; K.planta(near, x, zz, k, r2, front, th); spots.push([x, zz, 1.9 * k, 0.36]); } yield; }
   // vallas del borde
   for (let i = 0; i < 56; i++) {
-    const a = i / 56 * PI * 2; if (gap?.(i)) continue; if (i % 7 < 2 && !(gap && i % 14 < 2)) { if (th.cones && i % 7 === 0 && r2() < 0.6) cone(near, Math.cos(a) * 24.2, Math.sin(a) * 24.2, r2() < 0.25); continue; } const d = 24.1 + (r2() - 0.5) * 0.22; near.at(Math.cos(a) * d, 0, Math.sin(a) * d, -a + (r2() - 0.5) * 0.2);
-    K.valla(near, i, r2); spots.push([Math.cos(a) * 24.1, Math.sin(a) * 24.1, 1.1, 0.26]);
+    const a = i / 56 * PI * 2; if (city?.gates.some(k => Math.abs(i - k) < 2)) continue; if (i % 7 < 2 && !gap) { if (th.cones && i % 7 === 0 && r2() < 0.6) cone(near, Math.cos(a) * 24.2, Math.sin(a) * 24.2, r2() < 0.25); continue; } const d = 24.1 + (r2() - 0.5) * 0.22; near.at(Math.cos(a) * d, 0, Math.sin(a) * d, -a + (r2() - 0.5) * 0.2);
+    K.valla(near, i, r2); spots.push([Math.cos(a) * 24.1, Math.sin(a) * 24.1, 1.1, 0.26]); yield;
   }
   // Mobiliario de la acera de enfrente, repartido sin compás
-  { const P = K.trastos || Object.values(STREET), n0 = r2() * P.length | 0; for (let i = 0; i < 13; i++) { const a = (i + 0.2 + r2() * 0.6) / 13 * PI * 2, w = ((a + PI / 4) % (PI / 2)) * 2 / PI; if (Math.abs(w - 0.5) > 0.36) continue; const X = Math.cos(a) * 31, Z = Math.sin(a) * 31; if (gap && busy(X, Z)) continue; near.at(X, 0, Z, -a - PI / 2 + (r2() - 0.5) * 0.12); P[(n0 + i * 5) % P.length](near, r2, th.night); spots.push([X, Z, 1.5, 0.3]); } }
+  { const P = K.trastos || Object.values(STREET), n0 = r2() * P.length | 0; for (let i = 0; i < 13; i++) { const a = (i + 0.2 + r2() * 0.6) / 13 * PI * 2, w = ((a + PI / 4) % (PI / 2)) * 2 / PI; if (!gap && Math.abs(w - 0.5) > 0.36) continue; const X = Math.cos(a) * 31, Z = Math.sin(a) * 31; if (gap && busy(X, Z)) continue; near.at(X, 0, Z, -a - PI / 2 + (r2() - 0.5) * 0.12); P[(n0 + i * 5) % P.length](near, r2, th.night); spots.push([X, Z, 1.5, 0.3]); yield; } }
 }
 // Obstáculos sólidos y piedras traicioneras. 'keep' son sitios que hay que dejar libres: [x, z, radio]
 export function clutter(g, K, th, q, n, spots, keep = []) {
@@ -62,7 +61,7 @@ export class World {
       K.casa(c);
     }
     K.fondo?.(c);
-    dress(c, K);
+    for (const _ of dress(c, K));
     if (th.clouds) for (let i = 0; i < 9; i++) { const x = -96 + i * 24 + r() * 8, y = 34 + r() * 16, k = 2.6 + r() * 2.4; b.at(); for (let q = -2; q <= 2; q++) b.sph(k * (1.15 - Math.abs(q) * 0.26), th.clouds, x + q * k * 0.85, y - Math.abs(q) * k * 0.1, -104, { seg: 10, glow: 0.5, sz: 0.5, sy: 0.72, limb: [3 + i * 0.105, 0] }); }
     K.aire?.(b, r); b.at(); g.add(signs.build()); near.at(); for (const o of [b, near]) { const m = alive(o.build(), false); m.receiveShadow = false; m.matrixAutoUpdate = false; g.add(m); }
     Object.assign(this, clutter(g, K, th, q, 7 + Math.min(5, z), spots)); this.city = new City(g, th.night, chim, K.flota, th.puff); this.sway = th.sway;

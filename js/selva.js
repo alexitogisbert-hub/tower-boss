@@ -1,6 +1,6 @@
 // La Selva: la primera zona que se levanta fuera de tu plaza. Templos, chozas, antorchas y una pista de piedra comida por el musgo.
 import * as T from '../lib/three.module.min.js';
-import { building, open, shut, skin, sign, wig, prism, drift, barrel, of } from './places.js';
+import { open, shut, skin, sign, wig, prism, drift, barrel, of } from './places.js';
 
 const PI = Math.PI, HOJA = ['#2f9e57', '#3fb868', '#237f49', '#56c96f'], PIEDRA = ['#8f9a86', '#7d8a78', '#a3ab94'], MUSGO = '#5cab52', BAMBU = '#d9b45a';
 
@@ -16,7 +16,7 @@ const face = (b, y, k, z, glow = 0.8) => { for (const s of [-1, 1]) { b.cyl(0.26
 
 const KIT = {
   casa(c) {
-    const { b, x, z, r, r2, dist } = c, q = r(); if (c.low && c.town) { c.h = 4.2 + r() * 1.2; return building(b, c.town, x, z, 5.4, c.h, 5.4, r, r2, c.chim, c.signs); }
+    const { b, x, z, r, r2, dist } = c, q = r();
     if (q < 0.4 || c.low) { // choza sobre pilotes, con tejado de palma
       const beat = open(c), w = 4.6 + r() * 0.9, d = 4.4 + r() * 0.8, h = 2.6 + r() * 0.8, base = 1.1 + r() * 0.5, side = skin(b, w, d), P = of(['#c98a52', '#b5763f', '#d9a066'], r() * 3); for (const i of [-1, 1]) for (const j of [-1, 1]) b.cyl(0.16, 0.18, base, '#7a4a2a', i * w * 0.42, base / 2, j * d * 0.42, { seg: 7 });
       b.box(w + 0.7, 0.22, d + 0.7, '#9a6b42', 0, base, 0, { c: 0.04 }); b.box(w, h, d, P, 0, base + h / 2, 0, { c: 0.08 }); const n = Math.round(w / 0.55); for (const f of [0, 1]) { const L = f ? d : w; for (let i = 0; i < n; i++) side(f, 0.09, h, 0.07, '#8a5a36', -L / 2 + (i + 0.5) * L / n, base + h / 2, 0.02, { c: 0 }); side(f, 1.1, 1.65, 0.1, '#4a2a18', L * 0.18, base + 0.95, 0.06, { c: 0 }); side(f, 1, 0.8, 0.1, '#ffd98a', -L * 0.24, base + 1.4, 0.06, { c: 0, glow: 0.5, limb: [beat, r2() * 0.9 + 0.05] }); side(f, L + 0.5, 0.12, 0.1, BAMBU, 0, base + 0.62, 0.42, { c: 0.02 }); }
@@ -25,6 +25,17 @@ const KIT = {
       const beat = open(c), n = 3 + (r() * 2 | 0), W = 7.2; let y = 0; for (let k = 0; k < n; k++) { const w = W * (1 - k * 0.2), h = 1.5 + r() * 0.3; b.box(w, h, w, PIEDRA[k % 3], 0, y + h / 2, 0, { c: 0.1, gloss: 0 }); b.box(w + 0.16, 0.22, w + 0.16, k % 2 ? '#a9b29b' : MUSGO, 0, y + h, 0, { c: 0.05, gloss: 0 }); if (r() < 0.7) b.box(0.8, 0.7, 0.14, MUSGO, (r() - 0.5) * w * 0.7, y + h - 0.35, w / 2 + 0.05, { c: 0.05, line: false }); y += h; }
       const top = W * (1 - (n - 1) * 0.2) * 0.62; b.box(top, 1.7, top, '#a3ab94', 0, y + 0.85, 0, { c: 0.08, gloss: 0 }); b.box(top + 0.5, 0.35, top + 0.5, '#c9563d', 0, y + 1.8, 0, { c: 0.06 }); for (const f of [0, 1]) { const s = skin(b, top, top); s(f, 0.9, 1.15, 0.1, '#2f3a30', 0, y + 0.6, 0.04, { c: 0 }); s(f, 0.62, 0.7, 0.12, '#ffb52e', 0, y + 0.5, 0.05, { c: 0, glow: 0.8, limb: [beat, 1.4] }); const S2 = skin(b, W, W); for (let k = 0; k < n; k++) S2(f, 1.7, 0.5, 0.5, '#b9c0a8', 0, 0.3 + k * 1.5, 0.2 - k * W * 0.1, { c: 0.03 }); } shut(c);
     } else { b.at(x, 0, z, r() * 6); b.def = wig(x, z); giant(b, r, 6 + r() * 3 + (dist > 50 ? 2.5 : 0), 1.1 + r() * 0.35); b.def = {}; if (r() < 0.7) { b.at(x + 3.4, 0, z + 1.6, r() * 6); b.def = wig(x + 3, z); palm(b, 3.4 + r() * 1.6, 0.95); b.def = {}; } b.at(); }
+  },
+  // La selva se come las casas de la ciudad: hiedra que baja del tejado, musgo y alguna palmera arriba. t: de 0 a 1, cuánto manda ya la selva · beat: ritmo al que se mueve la casa
+  toque(b, x, z, w, h, d, r, t, beat) {
+    b.at(x, 0, z, PI / 4); b.def = { limb: [beat, 0], line: false }; const side = skin(b, w, d); for (let i = 0, n = 2 + t * 13 | 0; i < n; i++) { const f = i % 2, L = f ? d : w, l = Math.min(h - 0.3, h * (0.16 + r() * 0.62 * (0.35 + t))), bw = 0.4 + r() * 0.75, u = (r() - 0.5) * (L - bw); side(f, bw, l, 0.16, HOJA[i % 4], u, h + 0.2 - l / 2, 0.08, { c: 0.05 }); side(f, bw * 0.6, 0.34, 0.2, HOJA[(i + 1) % 4], u + (r() - 0.5) * 0.3, h + 0.1 - l, 0.09, { c: 0.05 }); }
+    if (t > 0.18) { b.box(w * 0.86, 0.16, d * 0.86, MUSGO, 0, h + 0.27, 0, { c: 0.05 }); for (let i = 0; i < 2 + t * 4; i++) b.sph(0.45 + r() * 0.5, HOJA[i % 4], (r() - 0.5) * w * 0.8, h + 0.4, (r() - 0.5) * d * 0.8, { seg: 8, gloss: 0, sy: 0.7 }); }
+    if (r() < t * 0.7) { b.at(x, h + 0.2, z, r() * 6); palm(b, 1.7 + r(), 0.8, 7); } b.def = {}; b.at();
+  },
+  // Puerta de piedra con antorchas. Mira hacia +z; ancho libre, 12 m
+  puerta(b) {
+    for (const s of [-1, 1]) { for (let k = 0; k < 4; k++) { const w = 2.1 - k * 0.14; b.box(w, 1.5, w, PIEDRA[k % 3], s * 7, 0.75 + k * 1.45, 0, { c: 0.12, gloss: 0, ry: (k % 2) * 0.08 * s }); if (k % 2) b.box(w + 0.12, 0.2, w + 0.12, MUSGO, s * 7, 1.45 + k * 1.45, 0, { c: 0.05 }); } for (const e of [-1, 1]) { b.cyl(0.3, 0.3, 0.14, '#5e6b5c', s * 7 + e * 0.4, 3.3, 0.94, { rx: PI / 2, seg: 10, line: false }); b.cyl(0.15, 0.15, 0.18, '#ffcf3d', s * 7 + e * 0.4, 3.3, 0.98, { rx: PI / 2, seg: 8, glow: 0.8, line: false }); } b.box(0.95, 0.16, 0.14, '#5e6b5c', s * 7, 2.6, 0.98, { c: 0.02, line: false }); for (let i = 0; i < 3; i++) b.box(0.16, 0.16, 0.16, '#fff3dc', s * 7 + (i - 1) * 0.26, 2.62, 1, { c: 0, line: false }); for (const [R, h, y, c, l] of [[0.4, 1.1, 7.1, '#ff7a1a', 1.2], [0.24, 0.72, 6.95, '#ffe23d', 1.6]]) b.cone(R, h, c, s * 7, y, 0, { seg: 7, glow: 1, line: false, limb: [4.2, l] }); b.cyl(0.62, 0.42, 0.42, '#7a4a2a', s * 7, 6.4, 0, { seg: 9 }); }
+    b.cyl(0.42, 0.42, 13.4, '#7d5236', 0, 6.15, -0.1, { rz: PI / 2, seg: 9, gloss: 0 }); b.def = { line: false }; for (let i = 0; i < 15; i++) { const x = (i - 7) * 0.86, l = 0.7 + (i * 7 % 5) * 0.26; b.cyl(0.05, 0.05, l, '#4fae55', x, 6 - l / 2, 0.35, { seg: 5 }); b.sph(0.34 + (i % 3) * 0.1, HOJA[i % 4], x, 6.5, 0.1, { seg: 7, gloss: 0, sy: 0.7 }); } b.def = {};
   },
   lejos(c) { const { b, x, z, r } = c; b.at(x, 0, z, r() * 6); if (r() < 0.25) { let y = 0; for (let k = 0; k < 5; k++) { const w = 13 * (1 - k * 0.17); b.box(w, 2.6, w, PIEDRA[k % 3], 0, y + 1.3, 0, { c: 0.1, gloss: 0 }); y += 2.6; } b.box(4.4, 2.4, 4.4, '#c9563d', 0, y + 1.2, 0, { c: 0.1 }); } else { b.def = wig(x, z); giant(b, r, 10 + r() * 5, 1.9); b.def = {}; } b.at(); },
   planta(b, x, z, k, r2) { const q = r2(); b.at(x, 0, z, x, k); b.def = wig(x, z); if (q < 0.42) palm(b, 2.6 + q * 2, 0.85); else if (q < 0.75) { fern(b, 1.5); flower(b, 0.35, 0.62, 0.4, q < 0.6 ? '#ff5a8a' : '#ff8f3a', 1.3); } else { b.sph(0.62, HOJA[0], 0, 0.5, 0, { seg: 9, gloss: 0 }); b.sph(0.48, HOJA[1], 0.5, 0.36, 0.2, { seg: 8, gloss: 0 }); b.sph(0.44, HOJA[2], -0.46, 0.34, 0.25, { seg: 8, gloss: 0 }); for (let i = 0; i < 3; i++) flower(b, Math.cos(i * 2.2) * 0.42, 0.86 - i * 0.08, Math.sin(i * 2.2) * 0.42, ['#ff5a8a', '#ffffff', '#c46bff'][i], 1); } b.def = {}; b.at(); },

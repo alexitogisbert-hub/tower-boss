@@ -107,3 +107,23 @@ export class City {
     this.chim.forEach((h, i) => { for (let j = 0; j < 5; j++) { const q = mod(this.t * 0.26 + i * 0.37 + j / 5, 1), s = Math.min(1, q * 5) * Math.min(1, (1 - q) * 3) * (0.55 + q * 1.1); O.rotation.set(0, 0, 0); O.position.set(h[0] + Math.sin(q * 4 + i) * 0.35 + q * 0.7, h[1] + q * 3.2, h[2]); O.scale.setScalar(Math.max(0.001, s)); O.updateMatrix(); this.smoke.setMatrixAt(i * 5 + j, O.matrix); } }); this.smoke.instanceMatrix.needsUpdate = true;
   }
 }
+
+/* ---- Tu ciudad ---- */
+export const park = (b, kind) => { const [k, c] = kind.split(':'); return FLEET[k](b, c); };   // un coche aparcado, dentro del dibujo de la manzana
+// Tráfico que cruza por la travesía más cercana. Va por x a los dos lados del jugador y frena si lo tiene delante
+export class Cross {
+  constructor(group) {
+    const mat = mesh(new T.BufferGeometry()).material; this.z = null; this.t = 0; this.g = new T.Group(); group.add(this.g);
+    this.cars = ['auto:#ffcf1f', 'bus', 'auto:#ff3b30', 'ice', 'auto:#4f7dff', 'auto:#ffffff'].map((k, i) => { const b = new B(), len = park(b, k), m = mesh(b.build(), false, mat), d = i % 2 ? -1 : 1; m.receiveShadow = false; this.g.add(m); return { m, len, d, u: (i / 6 + 0.06 * d) * 150 - 75, v: 7, base: 6.4 + (i % 3) * 0.5, ph: i }; });
+    this.blob = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-PI / 2), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, map: canvasTex(64, 64, x => { const g = x.createRadialGradient(32, 32, 8, 32, 32, 32); g.addColorStop(0, 'rgba(40,18,40,.62)'); g.addColorStop(0.6, 'rgba(40,18,40,.4)'); g.addColorStop(1, 'rgba(40,18,40,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }) }), 6); this.blob.frustumCulled = false; this.g.add(this.blob);
+  }
+  // j: el cruce más cercano (x, z) · px, pz: quien va a pie
+  update(dt, j, px, pz) {
+    this.g.visible = !!j; if (!j) return; this.t += dt; this.g.position.set(j.x, 0, j.z);
+    this.cars.forEach((c, i) => {
+      let want = c.base; const front = (o, len, side) => { const f = (o - c.u) * c.d; if (f > 0 && f < c.len / 2 + len / 2 + 9 && side) want = Math.min(want, Math.max(0, (f - c.len / 2 - len / 2 - 1.4) * 1.6)); }, z = c.d * LANE;   // cada uno por su derecha
+      for (const o of this.cars) if (o !== c && o.d === c.d) front(o.u, o.len, true); front(px - j.x, 1.2, Math.abs(pz - j.z - z) < 2.5); c.v += clamp(want - c.v, -14 * dt, 5 * dt); c.u += c.d * c.v * dt; if (c.u * c.d > 75) { c.u -= 150 * c.d; c.v = c.base; }
+      const k = clamp((75 - Math.abs(c.u)) / 4, 0.02, 1), hop = Math.abs(Math.sin(this.t * 7 + c.ph)) * c.v / c.base; c.m.position.set(c.u, hop * 0.05, z); c.m.rotation.y = c.d * PI / 2; c.m.scale.setScalar(k); O.position.set(c.u, 0.03, z); O.rotation.set(0, PI / 2, 0); O.scale.set(2.7 * k, 1, (c.len + 1) * k); O.updateMatrix(); this.blob.setMatrixAt(i, O.matrix);
+    }); this.blob.instanceMatrix.needsUpdate = true;
+  }
+}

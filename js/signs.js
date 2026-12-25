@@ -117,9 +117,10 @@ export class Signs {
     for (const k of [0, 1, 2, 0, 2, 3]) { this.p.push(...q[k]); this.uv.push(...U[k]); this.nr.push(...n); this.c.push(1, 1, 1); this.f.push(glow, beat, 0); }
   }
   ad(q, n, beat, glow) { this.put(q, n, this.m = (this.m + 1) % this.A, true, beat, glow); }
-  build() {
+  // Los rótulos de un mismo sitio comparten lámina: se pinta una vez y sirve para todas las manzanas
+  static sheet(zi, r) { const { signs, ads } = TOWN[zi], th = Math.ceil(signs.length / COLS) * H + Math.ceil(ads.length / COLS) * AH, rows = Math.ceil(signs.length / COLS), mat = toon(false, true); mat.map = canvasTex(W * COLS, th, x => { const cell = (X, Y, h, go) => { x.save(); x.beginPath(); x.rect(X, Y, W, h); x.clip(); x.translate(X, Y); go(); x.restore(); }; signs.forEach((d, i) => cell(i % COLS * W, (i / COLS | 0) * H, H, () => board(x, d, r))); ads.forEach((d, i) => cell(i % COLS * W, rows * H + (i / COLS | 0) * AH, AH, () => ad(x, d, r))); }, { aniso: 8 }); return mat; }
+  build(mat = Signs.sheet(this.zi, this.r)) {
     const g = new T.BufferGeometry(), at = (k, a, n) => g.setAttribute(k, new T.Float32BufferAttribute(a, n)); at('position', this.p, 3); at('normal', this.nr, 3); at('color', this.c, 3); at('aFx', this.f, 3); at('uv', this.uv, 2);
-    const { signs, ads } = TOWN[this.zi], r = this.r, mat = toon(false, true); mat.map = canvasTex(W * COLS, this.th, x => { const cell = (X, Y, h, go) => { x.save(); x.beginPath(); x.rect(X, Y, W, h); x.clip(); x.translate(X, Y); go(); x.restore(); }; signs.forEach((d, i) => cell(i % COLS * W, (i / COLS | 0) * H, H, () => board(x, d, r))); ads.forEach((d, i) => cell(i % COLS * W, this.rows * H + (i / COLS | 0) * AH, AH, () => ad(x, d, r))); }, { aniso: 8 });
     const m = mesh(g, false, mat, true); m.receiveShadow = false; m.matrixAutoUpdate = false; return m;
   }
 }

@@ -1,30 +1,22 @@
-// Tu ciudad: las plazas que vas ganando, una al lado de otra en el mismo mapa. Cada zona se construye una vez y se queda montada.
+// Tu ciudad: los sitios que vas ganando, repartidos por una ciudad que se anda. Las calles y las casas están en blocks.js y el plano, en streets.js.
 import * as T from '../lib/three.module.min.js';
-import { B, mesh, alive, canvasTex, shared, rng } from './gfx.js';
-import { World, R, STEP, dress, clutter, paintSky, wipeOut } from './world.js';
+import { B, mesh, alive, canvasTex, shared, rng, clamp } from './gfx.js';
+import { World, R, dress, clutter, paintSky, wipeOut } from './world.js';
 import { PLACES, cone } from './places.js';
-import { City } from './city.js';
-import { Signs } from './signs.js';
+import { City, Cross } from './city.js';
 import { paintGround, SIZE } from './ground.js';
 import { floorGeo, roofGeo, ITEM_GEO } from './models.js';
 import { FLOOR_H } from './tower.js';
 import { LANDS, unpack, bank, cap } from './lands.js';
+import { ways, dead, joints, gates, spoke, spot, nearest, site, mood, RIM, HALF, ARCH, PAY } from './streets.js';
+import { SIDE, streets, paving, mantle, block, furnish, solids, forget } from './blocks.js';
 import { t as tr } from './text.js';
 
-const PI = Math.PI, hyp = Math.hypot, AVE = STEP / Math.SQRT2, CELL = AVE / 5, DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]], CIUDAD = PLACES[0].kit;
+const PI = Math.PI, hyp = Math.hypot, CIUDAD = PLACES[0].kit, FONT = 'px Bungee, "Arial Black", Impact, sans-serif';
 export const PLANT = [-6.4, -8.6], PILE = [-2.5, -9.4], RISE = [-6.6, -3.6];   // torre plantada, sus billetes y el círculo para subirla, dentro de cada plaza
-const TALL = 1.25, PAD = 38;   // tamaño de la torre plantada · distancia de la plaza al círculo del solar
+const TALL = 1.25;   // tamaño de la torre plantada
 const KEEP = [[...PLANT, 2.4], [...PILE, 1.6], [...RISE, 1.8], [0, 0, 2]];
-const FADE = 2.6, SEG = 9;   // donde se tocan dos zonas, el suelo de la nueva se difumina sobre el de la vieja
-// Suelo de una zona: e = hasta dónde llega por el este, sur, oeste y norte; soft = en qué lados se difumina
-const slab = map => { const g = new T.PlaneGeometry(1, 1, SEG, SEG); g.setAttribute('color', new T.BufferAttribute(new Float32Array(4 * (SEG + 1) ** 2).fill(1), 4)); const m = new T.Mesh(g, new T.MeshLambertMaterial({ map, vertexColors: true, transparent: true, depthWrite: false })); m.receiveShadow = true; return m; };
-function lay(m, e, soft) {
-  // malla en trozos pequeños: un suelo de dos triángulos enormes pierde precisión al pasar por debajo de la cámara
-  const A = m.geometry.attributes, cut = (a, b) => Array.from({ length: SEG + 1 }, (_, i) => i === 0 ? -a - FADE : i === SEG ? b + FADE : -a + FADE + (a + b - 2 * FADE) * (i - 1) / (SEG - 2)), X = cut(e[2], e[0]), Z = cut(e[3], e[1]);
-  for (let j = 0; j <= SEG; j++) for (let i = 0; i <= SEG; i++) { const k = j * (SEG + 1) + i, x = X[i], z = Z[j]; A.position.setXYZ(k, x, 0, z); A.normal.setXYZ(k, 0, 1, 0); A.uv.setXY(k, x / SIZE + 0.5, 0.5 - z / SIZE); A.color.setW(k, (i === SEG && soft[0]) || (j === SEG && soft[1]) || (i === 0 && soft[2]) || (j === 0 && soft[3]) ? 0 : 1); }
-  for (const k in A) A[k].needsUpdate = true; m.geometry.computeBoundingSphere();
-}
-const eases = q => { const a = q - 1; return 1 + 2.7 * a * a * a + 1.7 * a * a; };
+const wide = () => innerWidth < innerHeight ? 34 : 62;   // metros de ciudad que hacen falta a cada lado
 
 // Junta los pisos de una torre en una sola pieza: veinte pisos, un solo dibujo
 function weld(parts) {
@@ -32,96 +24,80 @@ function weld(parts) {
   const g = join(parts), h = parts.filter(p => p.geo.userData.hull).map(p => ({ ...p, geo: p.geo.userData.hull })); if (h.length) g.userData.hull = join(h); return g;
 }
 
+/* ---- Mezcla de dos ambientes: k va de 0 (a) a 1 (b) ---- */
+const A1 = new T.Color(), A2 = new T.Color(), mixC = (a, b, k) => '#' + A1.set(a).lerp(A2.set(b), k).getHexString(), mixN = (a, b, k) => a + (b - a) * k, glowOf = th => th.glow ?? (th.night ? 1.3 : 0.5);
+const blend = (a, b, k) => k <= 0 ? a : { sky: mixC(a.sky, b.sky, k), haze: mixC(a.haze, b.haze, k), rim: mixC(a.rim, b.rim, k), rimK: mixN(a.rimK, b.rimK, k), glow: mixN(glowOf(a), glowOf(b), k), sway: mixN(a.sway, b.sway, k), hemi: [mixC(a.hemi[0], b.hemi[0], k), mixC(a.hemi[1], b.hemi[1], k), mixN(a.hemi[2], b.hemi[2], k)], sun: [mixC(a.sun[0], b.sun[0], k), mixN(a.sun[1], b.sun[1], k), a.sun[2].map((v, i) => mixN(v, b.sun[2][i], k))] };
+
 export class Town extends World {
-  constructor(scene) { super(scene); this.zones = []; this.light = null; }
-  at(i) { return [LANDS[i].at[0] * STEP, LANDS[i].at[1] * STEP]; }
-  find(x, z) { return LANDS.findIndex(l => l.at[0] === x && l.at[1] === z); }
-  get next() { return this.d.built ? -1 : this.n < LANDS.length ? this.n : -1; }   // solar en venta
-  get front() { return this.d.built ? this.n : -1; }                                // zona levantada con el jefe dentro
-  used(x, z) { const i = this.find(x, z); return i >= 0 && i < this.m || (i >= 0 && i === this.next); }
+  constructor(scene) { super(scene); this.zones = []; this.light = null; this.pace = 1.35; }
+  at(i) { return LANDS[i].at; }
+  get next() { return this.d.built ? -1 : this.n < LANDS.length ? this.n : -1; }   // sitio en venta
+  get front() { return this.d.built ? this.n : -1; }                                // sitio pagado, con el jefe dentro
+  from(j) { return Math.max(...ways.filter(w => w.b === j).map(w => w.a)); }          // a un sitio nuevo se llega desde el último que ganaste
+  // ¿Está abierta la calle? En plena batalla, ninguna
+  free(w) { return this.arena < 0 && w.a < this.m && (w.b < this.m || (w.b === this.next && !this.locked && w.a === this.from(w.b))); }
 
   /* ---- Montaje ---- */
-  // d: la ciudad guardada · near: zona donde empieza el jugador. Las de alrededor se montan ya; las demás, poco a poco
+  // d: la ciudad guardada · near: sitio donde empieza el jugador. Lo que se ve se monta ya; lo demás, poco a poco
   open(d, near, drop) {
-    this.close(); const root = this.group = new T.Group(); this.scene.add(root); this.d = d; this.zones = []; this.jobs = []; this.lot = null; this.arena = -1; this.live = []; this.pop = null;
+    this.close(); furnish(); const root = this.group = new T.Group(); this.scene.add(root); this.d = d; this.zones = []; this.jobs = []; this.blocks = new Map(); this.work = null; this.lot = null; this.arena = -1; this.live = []; this.pop = this.fly = null; this.mixT = -1;
     this.sky = canvasTex(4, 256, () => {}); this.scene.background?.dispose?.(); this.scene.background = this.sky; this.scene.fog = new T.Fog('#ffffff', 46, 118);
-    this.far = new T.Mesh(new T.PlaneGeometry(900, 900), new T.MeshLambertMaterial({ transparent: true, depthWrite: false })); this.far.renderOrder = -200; this.far.rotation.x = -PI / 2; this.far.position.y = -0.06; root.add(this.far);
+    root.add(this.floor = paving(), streets()); this.traffic = new Cross(root);
     this.bills = new T.InstancedMesh(ITEM_GEO.bill(), new T.MeshLambertMaterial({ vertexColors: true }), LANDS.length * 40); this.bills.frustumCulled = false; this.bills.count = 0; root.add(this.bills); this.shown = '';
-    this.sync(near, drop); this.tone(LANDS[near].th, 1);
+    this.sync(near, drop);
   }
-  close() { this.drop(); this.zones = []; this.jobs = []; }
-  // drop: la torre de esa zona se acaba de ganar y cae del cielo; la valla del solar espera cerrada a que caiga
+  close() { this.drop(); forget(); this.zones = []; this.jobs = []; this.blocks = new Map(); this.work = null; }
+  // drop: la torre de ese sitio se acaba de ganar y cae del cielo; la primera vez, la valla espera cerrada a que caiga
   sync(near = 0, drop = '') {
-    this.locked = drop === 'first';
-    this.n = this.d.z.length; this.m = this.n + (this.d.built ? 1 : 0); const [a, b] = LANDS[near].at, far = i => hyp(LANDS[i].at[0] - a, LANDS[i].at[1] - b);
-    for (const i of [...Array(this.m).keys()].sort((p, q) => far(p) - far(q))) { if (far(i) < 1.5) { this.raise(i); this.homes(i); } else this.jobs.push(() => this.raise(i), () => this.homes(i)); }
-    this.plot(); this.jobs.push(() => this.next >= 0 && this.raise(this.next)); this.fit();   // la siguiente se deja preparada y escondida: al pagarla sube sin tirones
-    for (let i = 0; i < this.n; i++) this.jobs.push(() => this.tower(i)); this.tower(near, !!drop);
+    this.locked = drop === 'first'; this.n = this.d.z.length; this.m = this.n + (this.d.built ? 1 : 0); const [x, z] = this.at(near); this.raise(near); this.plot(); this.fit(); this.tower(near, !!drop); for (const q of this.zones) if (q && q.i !== near) this.tower(q.i); this.fill(x, z, true);
   }
-  // Una plaza con lo suyo. Solo se hace una vez
-  raise(i) {
-    if (this.zones[i]) { this.zones[i].g.visible = i < this.m; return this.zones[i]; } const l = LANDS[i], th = l.th, K = { ...CIUDAD, ...th.kit }, id = th.id ?? PLACES.indexOf(th), r = rng(1500 + i * 97), r2 = rng(5500 + i * 31), g = new T.Group(), [X, Z] = this.at(i), spots = [], live = [];
-    g.position.set(X, 0, Z); const near = new B(), b = new B({ lines: false }), c = { b, near, g, th, r, r2, spots, chim: [], live, signs: null };
-    dress(c, K, k => (k + 1) % 14 < 3); K.aire?.(b, r); b.at(); near.at();
-    for (const o of [b, near]) if (o.p.length) { const m = alive(o.build(), false); m.receiveShadow = false; g.add(m); }
-    // las cuatro salidas: valla puesta o quitada según haya algo al otro lado
-    const gates = DIRS.map((_, q) => { const o = new B(); for (const k of [-1, 0, 1]) { const a = (q * 14 + k) / 56 * PI * 2; o.at(Math.cos(a) * 24.1, 0, Math.sin(a) * 24.1, -a); K.valla(o, q * 14 + k + 56, r2); } o.at(); const m = alive(o.build(), false); m.receiveShadow = false; g.add(m); return m; });
-    const { solids, rocks } = clutter(g, K, th, rng(9000 + i * 97), 8, spots, KEEP); spots.push([...PLANT, 3.4, 0.4]);
-    const city = new City(g, th.night, [], K.flota, th.puff, 3), ground = slab(paintGround(th, id, spots, { px: 1280, cross: AVE, out: th.floor === 'arena' || th.floor === 'luna' ? 'tierra' : th.floor }));
-    ground.renderOrder = i - 100; g.add(ground); for (const f of live) f(0, shared.uTime.value);
-    const z = this.zones[i] = { i, X, Z, g, gates, solids, rocks, city, ground, live, up: 1 }; g.visible = i < this.m; this.group.add(g); return z;
+  // Un sitio con lo suyo. Se hace una vez, esté comprado o no: desde fuera ya se ve lo que hay detrás de la puerta. Por pasos, como las manzanas
+  * assemble(i) {
+    const l = LANDS[i], th = l.th, K = { ...CIUDAD, ...th.kit }, id = th.id ?? PLACES.indexOf(th), r = rng(1500 + i * 97), r2 = rng(5500 + i * 31), g = new T.Group(), [X, Z] = l.at, spots = [], live = [], mine = gates(i), G = [...mine, ...(i ? [] : dead.map(w => w.ka))], z = { i, X, Z, g, live, doors: [], bars: [], gates: [] }; g.position.set(X, 0, Z);
+    const put = o => { if (!o.p.length) return null; const m = alive(o.build(), false); m.receiveShadow = false; g.add(m); return m; }, near = new B(), b = new B({ lines: false });
+    yield* dress({ b, near, g, th, r, r2, spots, chim: [], live, signs: null }, K, { ways: G.map(spoke), gates: mine }); near.at(); if (!i) for (const w of dead) { this.works(near, spoke(w.ka)); yield; } put(near); yield; K.aire?.(b, r); b.at(); yield; put(b); yield;
+    for (const k of mine) { const o = new B(); for (const q of [-1, 0, 1]) { const a = spoke(k + q); o.at(Math.cos(a) * 24.1, 0, Math.sin(a) * 24.1, -a); K.valla(o, k + q + 56, r2); } o.at(); z.gates.push({ k, m: put(o) }); yield; }
+    Object.assign(z, clutter(g, K, th, rng(9000 + i * 97), 8, spots, KEEP)); spots.push([...PLANT, 3.4, 0.4]); yield; z.city = new City(g, th.night, [], K.flota, th.puff, 3); yield;
+    for (const w of ways) { if (w.b === i) { z.doors.push(this.arch(w, l, g, X, Z)); yield; } if (w.a === i) { const o = new B(); this.works(o, spoke(w.ka)); z.bars.push({ w, m: put(o) }); yield; } } if (i) { g.add(mantle(i)); yield; }
+    const m = z.ground = new T.Mesh(new T.PlaneGeometry(SIZE, SIZE, 9, 9).rotateX(-PI / 2), new T.MeshLambertMaterial({ map: paintGround({ ...th, tint: null }, id, spots, { px: 1280, gates: G.map(spoke) }), transparent: true, depthWrite: false })); m.receiveShadow = true; m.renderOrder = i - 100; g.add(m); for (const f of live) f(0, shared.uTime.value); yield;
+    this.zones[i] = z; this.group.add(g); this.fit(); this.tower(i); this.shown = '';
   }
-  // Casas de alrededor: solo donde no hay ni habrá plaza, y nunca delante del jugador
-  homes(i) {
-    const z = this.zones[i]; if (!z) return; const [a, b0] = LANDS[i].at, key = [-1, 0, 1].flatMap(x => [-1, 0, 1].map(y => +this.used(a + x, b0 + y))).join(''); if (z.key === key) return; z.key = key;
-    if (z.homes) { z.g.remove(z.homes); wipeOut(z.homes); } const h = z.homes = new T.Group(), l = LANDS[i], th = l.th, K = { ...CIUDAD, ...th.kit }, r = rng(1700 + i * 97), r2 = rng(5700 + i * 31), b = new B({ lines: false }), near = new B(), signs = new Signs(th.id ?? PLACES.indexOf(th), r2), live = [], N = [];
-    for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) if ((x || y) && this.used(a + x, b0 + y)) N.push([x * STEP, y * STEP]);
-    const c = { b, near, g: h, th, r, r2, signs, spots: [], chim: [], live };
-    for (let p = -9; p < 9; p++) for (let q = -9; q < 9; q++) {
-      const cx = (p + 0.5) * CELL, cz = (q + 0.5) * CELL, x = (cx + cz) * Math.SQRT1_2, zz = (cz - cx) * Math.SQRT1_2, dist = hyp(x, zz), off = v => Math.abs(v - Math.round(v / AVE) * AVE) < 9; r();
-      if (dist < 37.5 || dist > 76 || zz > 12 || off(cx) || off(cz) || N.some(n => hyp(x - n[0], zz - n[1]) < Math.max(37.5, dist))) continue;   // cada casa es de la plaza que le pilla más cerca
-      Object.assign(c, { x, z: zz, dist }); if (K.lejos && dist > 60) { if (r() < 0.42) K.lejos(c); continue; } if (th.tall) c.h = (th.tall[0] + r() * th.tall[1]) * (0.8 + Math.min(0.8, (dist - 37) / 50)) * (zz > -4 ? 0.7 : 1); K.casa(c);
-    }
-    b.at(); near.at(); if (signs.p.length) h.add(signs.build()); for (const o of [b, near]) if (o.p.length) { const m = alive(o.build(), false); m.receiveShadow = false; h.add(m); } h.userData.live = live; z.g.add(h);
+  raise(i) { if (this.work?.i === i) this.lay(1e9); if (!this.zones[i]) for (const _ of this.assemble(i)); return this.zones[i]; }
+  // Calle cortada por obras, a la salida de una plaza
+  works(b, a) {
+    const ry = PI / 2 - a, at = (u, d) => [Math.cos(a) * d - Math.sin(a) * u, Math.sin(a) * d + Math.cos(a) * u]; for (let k = -3; k <= 3; k++) { const [x, z] = at(k * 2.15, 33.4); b.at(x, 0, z, ry); for (const [y, h] of [[0.98, 0.42], [0.5, 0.24]]) { b.box(2, h, 0.14, '#ffffff', 0, y, 0, { c: 0.04 }); for (const q of [-0.7, 0, 0.7]) b.box(0.36, h + 0.01, 0.16, '#ff5a1f', q, y, 0, { c: 0, line: false }); } for (const s of [-0.8, 0.8]) { b.box(0.14, 1.3, 0.14, '#4a4152', s, 0.65, -0.12, { c: 0.02 }); b.box(0.2, 0.1, 0.9, '#4a4152', s, 0.05, -0.1, { c: 0.02 }); } if (k % 2 === 0) b.sph(0.17, '#ffb01f', 0, 1.36, 0, { seg: 8, glow: 1, line: false, limb: [0, 1 + (k + 3) * 0.13] }); }
+    for (const [u, d, t] of [[-4.2, 32.2], [3.1, 32], [5.4, 32.5, true]]) { const [x, z] = at(u, d); cone(b, x, z, t); } b.at();
   }
-  // Suelo y vallas al tamaño justo: donde hay vecino, la mitad del camino; donde no, hasta las casas
+  // Puerta de un sitio: arco con su nombre y dos hojas que saltan por los aires al pagar
+  arch(w, l, g, X, Z) {
+    const p = spot(w, w.len - ARCH), ry = Math.atan2(-p.tx, -p.tz), b = new B(), o = new T.Group(), kit = l.th.kit, [c1, c2] = l.arco || ['#7d5236', '#ffe9a8'], text = (W, H, draw) => canvasTex(W, H, x => { x.textAlign = 'center'; x.textBaseline = 'middle'; draw(x, (s, y, size, c) => { x.font = size + FONT; const q = x.measureText(s).width; if (q > W - 60) x.font = size * (W - 60) / q + FONT; x.fillStyle = c; x.fillText(s, W / 2, y); }); }, { aniso: 8 });
+    o.position.set(p.x - X, 0, p.z - Z); o.rotation.y = ry; if (kit.puerta) kit.puerta(b); else { for (const s of [-1, 1]) { b.box(1.9, 0.7, 1.9, c2, s * 7, 0.35, 0, { c: 0.1 }); b.box(1.4, 5.8, 1.4, c1, s * 7, 3.2, 0, { c: 0.1 }); for (let k = 0; k < 4; k++) b.box(1.46, 0.34, 1.46, c2, s * 7, 1.4 + k * 1.25, 0, { c: 0.03, line: false }); b.sph(0.72, c2, s * 7, 6.7, 0, { seg: 12, glow: 0.5 }); } b.box(13.2, 0.9, 0.8, c1, 0, 6, 0, { c: 0.1 }); for (let k = 0; k < 11; k++) b.sph(0.18, '#fff6c9', -6 + k * 1.2, 5.5, 0.42, { seg: 7, glow: 1, line: false, limb: [0, 1 + (k % 2) * 0.5] }); }
+    b.at(0, 7.3, 0.25, 0, 1, -0.42); b.box(8.6, 2.2, 0.3, c1, 0, 0, 0, { c: 0.08 }); b.at(); const m = alive(b.build(), true); m.receiveShadow = false; o.add(m);
+    const name = new T.Mesh(new T.PlaneGeometry(8.2, 1.85), new T.MeshLambertMaterial({ map: text(768, 172, (x, put) => { x.fillStyle = c2; x.fillRect(0, 0, 768, 172); put(tr(l.th.name).toUpperCase(), 92, 112, '#2a1a1f'); }) })); name.rotation.x = -0.42; name.position.set(0, 7.36, 0.42); o.add(name);
+    const wood = ['#b5763f', '#a56835', '#c08548'], leaves = [-1, 1].map(s => { const q = new B(); for (let k = 0; k < 7; k++) q.box(0.86, 3.5 + (k % 3) * 0.22, 0.24, wood[k % 3], -s * (0.42 + k * 0.85), 1.85, 0, { c: 0.05 }); for (const y of [0.9, 2.8]) q.box(6, 0.36, 0.2, '#6b4226', -s * 2.95, y, 0.2, { c: 0.04 }); q.at(); const h = mesh(q.build()), e = new T.Group(); h.position.x = s * 5.95; e.add(h); e.userData.s = s; o.add(e); return e; });
+    const sale = new T.Mesh(new T.PlaneGeometry(6, 1.9), new T.MeshLambertMaterial({ map: text(640, 200, (x, put) => { x.fillStyle = '#ff3b30'; x.fillRect(0, 0, 640, 200); x.strokeStyle = '#fff6dc'; x.lineWidth = 12; x.strokeRect(12, 12, 616, 176); put(tr('Se vende').toUpperCase(), 106, 104, '#fff6dc'); }) })); sale.position.set(0, 2.1, 0.36); o.add(sale); g.add(o); return { w, o, leaves, sale };
+  }
+  // Vallas, puertas y cortes, según lo que tengas
   fit() {
-    for (const z of this.zones) { if (!z) continue; const [a, b] = LANDS[z.i].at, near = DIRS.map(([x, y]) => this.used(a + x, b + y)); lay(z.ground, near.map(o => o ? STEP / 2 : SIZE / 2 - FADE), DIRS.map(([x, y], k) => !(this.find(a + x, b + y) > z.i && this.find(a + x, b + y) < this.m)));
-      DIRS.forEach(([x, y], q) => { z.gates[q].visible = !this.way(z.i, a + x, b + y); }); }
+    for (const z of this.zones) { if (!z) continue; const mine = z.i < this.m, open = w => this.free(w); for (const o of z.gates) { const w = ways.find(w => (w.a === z.i && w.ka === o.k) || (w.b === z.i && w.kb === o.k)); o.m.visible = this.arena === z.i || (mine ? !open(w) : false); } for (const o of z.bars) o.m.visible = !open(o.w); for (const o of z.doors) { if (this.fly?.z === z) continue; for (const e of o.leaves) e.visible = !mine; o.sale.visible = !mine && z.i === this.next && o.w.a === this.from(z.i); } }
+    // plano para la flecha: cuánto hay de un sitio a otro por las calles abiertas
+    const L = this.links = ways.filter(w => this.free(w)), N = LANDS.length, F = this.far = Array.from({ length: N }, (_, i) => Array.from({ length: N }, (_, j) => i === j ? 0 : 1e9)); for (const w of L) if (w.b < this.m) F[w.a][w.b] = F[w.b][w.a] = w.len + 60; for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) F[i][j] = Math.min(F[i][j], F[i][k] + F[k][j]);
     this.zone(this.arena);
   }
-  // ¿Se puede pasar de la zona i a la casilla de al lado? En plena batalla, no
-  way(i, x, y) { if (this.arena >= 0) return false; const j = this.find(x, y); if (j < 0) return false; return j < this.m || (j === this.next && !this.locked && this.from(j) === i); }
-  from(j) { const [a, b] = LANDS[j].at; for (let i = 0; i < j; i++) if (Math.abs(LANDS[i].at[0] - a) + Math.abs(LANDS[i].at[1] - b) === 1) return i; return 0; }
 
-  /* ---- El solar en venta ---- */
-  plot() {
-    if (this.lot) { this.group.remove(this.lot.g); wipeOut(this.lot.g); this.lot = null; } const i = this.next; if (i < 0) return; const j = this.from(i), [X, Z] = this.at(i), [px, pz] = this.at(j), dx = (X - px) / STEP, dz = (Z - pz) / STEP, g = new T.Group(), r = rng(300 + i), b = new B(), spots = [];
-    g.position.set(X, 0, Z); const e = DIRS.map(([x, y]) => this.used(LANDS[i].at[0] + x, LANDS[i].at[1] + y) ? STEP / 2 : SIZE / 2 - FADE), th = { ...LANDS[j].th, tint: null }, box = (x, z, f, s = 1.4) => { if (hyp(x + dx * 22, z + dz * 22) < 7 || (Math.abs(x + dx * 21) < 6.5 && Math.abs(z + dz * 22 + 6.6) < 3)) return; b.at(x, 0, z, r() * 6); f(); spots.push([x, z, s, 0.3]); };
-    // obra parada: cinta de balizar, montones de arena, ladrillos y el cartel
-    for (let k = 0; k < 40; k++) { const a = k / 40 * PI * 2, x = Math.cos(a) * 22.5, z = Math.sin(a) * 22.5; if (hyp(x + dx * 22, z + dz * 22) < 6) continue; b.at(x, 0, z, -a); b.cyl(0.09, 0.11, 1.15, k % 2 ? '#ff7a2f' : '#ffffff', 0, 0.58, 0, { seg: 7 }); b.box(0.05, 0.2, 3.5, k % 2 ? '#ffd21f' : '#ff3b30', 0, 0.92, 1.76, { c: 0, line: false, limb: [2 + r() * 0.9, 0] }); }
-    for (const [x, z, k] of [[-9, -9, 1.3], [11, -5, 1], [6, 11, 0.8], [-12, 7, 0.9]]) box(x, z, () => { b.sph(1.7 * k, '#e2bd7c', 0, 0, 0, { sy: 0.72, seg: 12, gloss: 0 }); b.sph(1.1 * k, '#d6ae6a', 1.3 * k, 0, 0.5, { sy: 0.66, seg: 10, gloss: 0 }); b.cyl(0.05, 0.05, 1.7, '#9a5a2c', 0.4, 1.5 * k, 0, { rz: -0.35, seg: 6 }); b.box(0.42, 0.52, 0.06, '#8a93a0', 0.16, 0.8 * k + 0.2, 0, { rz: -0.35, c: 0.03 }); }, 2.6 * k);
-    for (const [x, z] of [[8, -12], [-5, 12], [14, 5]]) box(x, z, () => { for (let y = 0; y < 3; y++) for (let q = 0; q < 3; q++) b.box(0.62, 0.32, 1.3, (y + q) % 2 ? '#d2603a' : '#c2512f', (q - 1) * 0.66, 0.34 + y * 0.35, 0, { c: 0.03 }); b.box(2.1, 0.16, 1.5, '#b87a45', 0, 0.09, 0, { c: 0.02 }); }, 1.9);
-    box(3, -4, () => { b.cyl(0.62, 0.5, 1.15, '#ff9f1f', 0, 1.25, 0, { rx: 0.9, seg: 12 }); b.cone(0.5, 0.5, '#ff9f1f', 0, 1.72, 0.62, { rx: 0.9, seg: 12 }); for (const s of [-1, 1]) { b.box(0.12, 1, 0.9, '#33343f', s * 0.66, 0.62, 0, { c: 0.03 }); b.cyl(0.3, 0.3, 0.14, '#2a1a1f', s * 0.8, 0.3, -0.3, { rz: PI / 2, seg: 11 }); } }, 1.5);
-    for (let k = 0; k < 7; k++) box((r() - 0.5) * 30, (r() - 0.5) * 30, () => cone(b, b.base.elements[12], b.base.elements[14], r() < 0.3), 0.8);
-    // cartel de «se vende» detrás del círculo, mirando a la cámara
-    const sx = -dx * 21, sz = -dz * 22 - 6.6; b.at(sx, 0, sz); for (const s of [-1, 1]) b.box(0.34, 5.4, 0.34, '#9a5a2c', s * 3.3, 2.7, 0, { c: 0.05 }); b.box(8.4, 3.4, 0.26, '#fff6dc', 0, 4.3, 0.2, { c: 0.08 }); b.box(8.7, 0.3, 0.34, '#ff3b30', 0, 6, 0.2, { c: 0.05 }); b.box(8.7, 0.3, 0.34, '#ff3b30', 0, 2.6, 0.2, { c: 0.05 }); b.at();
-    const m = alive(b.build(), true); m.receiveShadow = false; g.add(m); const tex = canvasTex(768, 288, (x, w, h) => { x.fillStyle = '#fff6dc'; x.fillRect(0, 0, w, h); x.textAlign = 'center'; x.textBaseline = 'middle'; const put = (s, y, size, c) => { x.font = `${size}px Bungee, "Arial Black", Impact, sans-serif`; const q = x.measureText(s).width; if (q > w - 50) x.font = `${size * (w - 50) / q}px Bungee, "Arial Black", Impact, sans-serif`; x.fillStyle = c; x.fillText(s, w / 2, y); }; put(tr('Se vende'), 98, 118, '#ff3b30'); put(tr(LANDS[i].th.name), 218, 82, '#2a1a1f'); }, { aniso: 8 });
-    const s = new T.Mesh(new T.PlaneGeometry(8.1, 3.04), new T.MeshLambertMaterial({ map: tex })); s.position.set(sx, 4.3, sz + 0.36); g.add(s);
-    const ground = slab(paintGround(th, 40 + i, spots, { px: 1024, cross: AVE, bare: true, out: 'solar' })); ground.renderOrder = -120; lay(ground, e, DIRS.map(([x, y]) => !this.used(LANDS[i].at[0] + x, LANDS[i].at[1] + y))); g.add(ground); this.group.add(g);
-    this.lot = { i, j, g, ground, x: px + dx * PAD, z: pz + dz * PAD, dx, dz };
-  }
-  gate(i, j) { const [a, b] = LANDS[i].at, [x, y] = LANDS[j].at, z = this.zones[i]; return [z.X + (x - a) * 24, z.Z + (y - b) * 24]; }
+  /* ---- El sitio en venta ---- */
+  plot() { const i = this.next; this.lot = null; if (i < 0) return; const j = this.from(i), w = ways.find(w => w.a === j && w.b === i), p = spot(w, w.len - PAY); this.lot = { i, j, w, x: p.x, z: p.z, dx: p.tx, dz: p.tz }; }
+  gate(i, j) { const w = ways.find(w => (w.a === i && w.b === j) || (w.a === j && w.b === i)), a = spoke(w.a === i ? w.ka : w.kb), [x, z] = this.at(i); return [x + Math.cos(a) * 24, z + Math.sin(a) * 24]; }
   unlock() { this.locked = false; this.fit(); }
-  // Pagado: la zona sube del suelo
-  build() { const i = this.next; this.d.built = true; const z = this.raise(i); this.m = this.n + 1; z.up = 0; z.g.visible = true; if (this.lot) { this.group.remove(this.lot.g); wipeOut(this.lot.g); this.lot = null; } this.homes(i); for (const o of this.zones) if (o && o.i !== i) this.jobs.push(() => this.homes(o.i)); this.fit(); return z; }
+  // Pagado: la puerta salta por los aires
+  build() { const i = this.next, z = this.raise(i), o = z.doors.find(o => o.w === this.lot.w); this.d.built = true; this.m = this.n + 1; this.lot = null; this.fly = { z, o, t: 0 }; this.fit(); return z; }
 
   /* ---- Torres plantadas ---- */
   tower(i, drop = false) {
-    const z = this.zones[i], d = this.d.z[i]; if (!z || !d) return; const list = unpack(d.t), sig = d.t; if (z.sig === sig) return z.tw; z.sig = sig;
+    const z = this.zones[i], d = this.d.z[i]; if (!z || !d) return; const list = unpack(d.t), sig = d.t, fall = body => { this.pop = { b: body, h: 30, v: 0, wait: 0.75 }; body.position.y = 60; }; if (z.sig === sig) { if (drop) fall(z.tw.userData.body); return z.tw; } z.sig = sig;
     if (z.tw) { z.g.remove(z.tw); wipeOut(z.tw); } const g = z.tw = new T.Group(), b = new B(), n = Math.min(list.length, 40), parts = list.slice(0, n).map(([k, l], q) => ({ geo: floorGeo(k, l), y: q * FLOOR_H, ry: PI / 4 })); if (n) parts.push({ geo: roofGeo(list[n - 1][0]), y: n * FLOOR_H, ry: PI / 4 });
     b.cyl(1.75, 1.95, 0.42, '#cfc6d8', 0, 0.21, 0, { seg: 20 }); b.cyl(1.5, 1.5, 0.1, '#ffd21f', 0, 0.46, 0, { seg: 20, glow: 0.3, line: false }); g.add(mesh(b.build())); const body = g.userData.body = new T.Group(); if (parts.length) body.add(mesh(weld(parts))); body.scale.setScalar(TALL); body.position.y = 0.5; g.add(body); g.position.set(PLANT[0], 0, PLANT[1]); g.userData.top = 0.5 + n * FLOOR_H * TALL; z.g.add(g);
-    if (!z.solids.some(s => s.plant)) { z.solids.push({ x: PLANT[0], z: PLANT[1], r: 1.95, plant: true }); this.zone(this.arena); } if (drop) { this.pop = { b: body, h: 30, v: 0, wait: 0.75 }; body.position.y = 60; } return g;
+    if (!z.solids.some(s => s.plant)) { z.solids.push({ x: PLANT[0], z: PLANT[1], r: 1.95, plant: true }); this.zone(this.arena); } if (drop) fall(body); return g;
   }
   // Billetes al pie de cada torre, tantos como dinero haya dentro
   piles() {
@@ -130,36 +106,57 @@ export class Town extends World {
   }
 
   /* ---- Paseo y batalla ---- */
-  // Batalla en la zona i: esa plaza pasa a ser el centro del mundo y se cierra la valla. Con -1, ciudad abierta
-  fight(i) { this.arena = i; const [X, Z] = i < 0 ? [0, 0] : this.at(i); this.group.position.set(-X, 0, -Z); this.fit(); }
-  // El camino al solar acaba en su círculo: corriendo recto te quedas dentro
-  zone(i) {
-    const Q = i < 0 ? this.zones.filter(z => z && z.i < this.m) : [this.zones[i]], o = i < 0; if (!Q[0]) return;
-    this.solids = Q.flatMap(z => z.solids.map(s => ({ x: s.x + (o ? z.X : 0), z: s.z + (o ? z.Z : 0), r: s.r }))); this.rocks = o ? [] : Q[0].rocks; this.ways = [];
-    if (o) for (const z of Q) { const [a, b] = LANDS[z.i].at; for (const [x, y] of DIRS) if (this.way(z.i, a + x, b + y)) { const j = this.find(a + x, b + y); if (j < this.m) { if (j > z.i) this.ways.push([z.X, z.Z, ...this.at(j), 3.3]); } else if (this.lot && !this.locked) this.ways.push([z.X, z.Z, this.lot.x - this.lot.dx * 2.2, this.lot.z - this.lot.dz * 2.2, 3.3]); } }
-  }
-  // No deja salir de las plazas y los pasos entre ellas. Devuelve la normal si ha chocado
+  // Batalla en el sitio i: su plaza pasa a ser el centro del mundo y se cierra la valla. Con -1, ciudad abierta
+  fight(i) { this.arena = i; const [X, Z] = i < 0 ? [0, 0] : this.at(i); if (i >= 0) this.raise(i); this.group.position.set(-X, 0, -Z); this.fit(); if (i >= 0) this.fill(X, Z, true); }
+  zone(i) { const Q = i < 0 ? this.zones.filter(z => z) : [this.zones[i]], o = i < 0; if (!Q[0]) return; this.solids = Q.flatMap(z => z.solids.map(s => ({ x: s.x + (o ? z.X : 0), z: s.z + (o ? z.Z : 0), r: s.r }))); if (o) this.solids.push(...solids); this.rocks = o ? [] : Q[0].rocks; }
+  // Por dónde se anda: plazas, rotondas y calles abiertas. Si te sales, te devuelve al borde y da la normal del choque
   hold(o) {
-    let best = 1e9, nx = 0, nz = 0, bx = 0, bz = 0; const go = (cx, cz, r) => { const dx = o.x - cx, dz = o.z - cz, d = hyp(dx, dz), out = d - r; if (out < best) { best = out; nx = dx / (d || 1); nz = dz / (d || 1); bx = cx + nx * r; bz = cz + nz * r; } };
-    for (const z of this.zones) if (z && z.i < this.m) go(z.X, z.Z, R + 0.4); for (const [ax, az, x, z, r] of this.ways) { const ux = x - ax, uz = z - az, q = ux * ux + uz * uz, t = q ? Math.max(0, Math.min(1, ((o.x - ax) * ux + (o.z - az) * uz) / q)) : 0; go(ax + ux * t, az + uz * t, r); }
+    let best = 1e9, nx = 0, nz = 0, bx = 0, bz = 0; const take = (out, x, z, u, v) => { if (out < best) { best = out; bx = x; bz = z; nx = u; nz = v; } }, s = site(o.x, o.z), [X, Z] = this.at(s.i), dx = (o.x - X) / (s.r || 1), dz = (o.z - Z) / (s.r || 1), RR = R + 0.4; this.pace = s.r > 32 ? 1.6 : 1.35;   // por la calle se corre un poco más
+    if (s.i < this.m) { take(s.r - RR, X + dx * RR, Z + dz * RR, dx, dz); if (s.r < 25.3) take(25.3 - s.r, X + dx * 25.3, Z + dz * 25.3, -dx, -dz); else take(s.r - 30.2, X + dx * 30.2, Z + dz * 30.2, dx, dz); }
+    for (const w of this.links) {
+      for (const [i, k] of [[w.a, w.ka], [w.b, w.kb]]) if (i === s.i && i < this.m && s.r > 15) { const a = spoke(k), u = Math.cos(a), v = Math.sin(a), l = (o.x - X) * u + (o.z - Z) * v, t = Math.max(16, Math.min(33, l)), cx = X + u * t, cz = Z + v * t, ex = o.x - cx, ez = o.z - cz, e = hyp(ex, ez); take(e - 3.3, cx + ex / (e || 1) * 3.3, cz + ez / (e || 1) * 3.3, ex / (e || 1), ez / (e || 1)); }
+      const n = nearest(o.x, o.z, [w]); if (!n.w) continue; const shut = w.b >= this.m, end = w.len - ARCH - 1.1, half = shut ? Math.min(HALF, 1.9 + Math.max(0, end - 1.5 - n.s) * 0.7) : HALF;   // delante de una puerta cerrada la calle se estrecha: corriendo recto acabas en el círculo
+      if (shut && n.s > end) { const p = spot(w, end), q = (o.x - p.x) * -p.tz + (o.z - p.z) * p.tx, c = clamp(q, -half, half); take(Math.max(n.s - end, Math.abs(q) - half), p.x - p.tz * c, p.z + p.tx * c, p.tx, p.tz); } else take(n.d - half, o.x - n.nx * (n.d - half), o.z - n.nz * (n.d - half), n.nx, n.nz);
+    }
     if (best <= 0) return null; o.x = bx; o.z = bz; return [nx, nz];
   }
-  // Lo que queda lejos o detrás de la cámara no se dibuja, y su suelo se suelta de la memoria gráfica hasta que vuelva a hacer falta
-  cull(x, z, p) { const sees = (q, a, b) => hyp(q.X - a, q.Z - b) < 108 && q.Z < b + 62; for (const q of this.zones) if (q && q.i < this.m) { const v = sees(q, x, z) || (!!p && sees(q, p.x, p.z)); if (q.g.visible && !v) q.ground.material.map.dispose(); q.g.visible = v; } }
-  here(x, z) { let b = 0, d = 1e9; for (const q of this.zones) if (q && q.i < this.m) { const l = hyp(x - q.X, z - q.Z); if (l < d) { d = l; b = q.i; } } return b; }
+  // Hacia dónde ir para llegar a (tx, tz) por las calles abiertas: el siguiente punto del camino
+  toward(px, pz, tx, tz) {
+    const P = site(px, pz), Q = site(tx, tz), on = (x, z, q) => q.r < RIM + 1 ? null : nearest(x, z, this.links), A = on(px, pz, P), G = on(tx, tz, Q), F = this.far, cost = k => G?.w ? Math.min(F[k][G.w.a] + G.s, F[k][G.w.b] + G.w.len - G.s) : F[k][Q.i], inn = (i, k) => { const a = spoke(k), [x, z] = this.at(i); return [x + Math.cos(a) * 19, z + Math.sin(a) * 19]; };
+    if (A?.w) { const w = A.w; let d; if (G?.w === w) { if (Math.abs(G.s - A.s) < 12) return [tx, tz]; d = Math.sign(G.s - A.s); } else d = cost(w.a) + A.s <= cost(w.b) + w.len - A.s ? -1 : 1; const s = A.s + d * 11; if (s > 0 && s < w.len) { const p = spot(w, s); return [p.x, p.z]; } return d < 0 ? inn(w.a, w.ka) : inn(w.b, w.kb); }
+    const [X, Z] = this.at(P.i), ring = P.r > 25, me = Math.atan2(pz - Z, px - X), turn = a => Math.atan2(Math.sin(a - me), Math.cos(a - me)); let b = 1e9, r = [tx, tz], to = null;
+    if (!G?.w && P.i === Q.i) { if (!ring || Q.r > 25) return r; for (const w of this.links) for (const [i, k] of [[w.a, w.ka], [w.b, w.kb]]) if (i === P.i && Math.abs(turn(spoke(k))) < b) { b = Math.abs(turn(spoke(k))); to = spoke(k); r = inn(i, k); } }
+    else for (const w of this.links) for (const [i, j, k, e, f] of [[w.a, w.b, w.ka, 0, 1], [w.b, w.a, w.kb, w.len, -1]]) if (i === P.i) { const c = G?.w === w ? Math.abs(G.s - e) : w.len + cost(j); if (c < b) { b = c; const p = spot(w, e + f * 4); r = [p.x, p.z]; to = spoke(k); } }
+    if (ring && to !== null && Math.abs(turn(to)) > 0.2) { const a = me + Math.sign(turn(to)) * 0.4; return [X + Math.cos(a) * 28, Z + Math.sin(a) * 28]; } return r;   // por la rotonda, siguiendo la curva
+  }
 
-  // Luz, cielo y niebla de la zona donde estás. Al cruzar de una a otra cambian poco a poco
-  tone(th, k) {
-    this.theme = th; const c = this.mix ||= { sky: new T.Color(), haze: new T.Color(), out: new T.Color(), rim: new T.Color(), C: new T.Color() }, to = (n, v) => c[n].lerp(c.C.set(v), k); to('sky', th.sky); to('haze', th.haze); to('out', th.out); to('rim', th.rim);
-    const { x } = this.sky.userData; paintSky(x, '#' + c.sky.getHexString(), '#' + c.haze.getHexString()); this.sky.needsUpdate = true; this.scene.fog.color.copy(c.haze); this.far.material.color.copy(c.out); shared.uRim.value.copy(c.rim); const g = th.glow ?? (th.night ? 1.3 : 0.5); shared.uRimK.value += (th.rimK - shared.uRimK.value) * k; shared.uGlow.value += (g - shared.uGlow.value) * k; this.sway = th.sway; this.light?.(th, k, '#' + c.sky.getHexString());
+  /* ---- Lo que hace falta montar alrededor del jugador ---- */
+  // now: de golpe lo que se ve al entrar; si no, solo apunta lo que falta
+  fill(x, z, now) {
+    const W = wide(), need = []; for (let p = Math.floor((x - W) / SIDE); p <= Math.floor((x + W) / SIDE); p++) for (let q = Math.floor((z - 92) / SIDE); q <= Math.floor((z + 22) / SIDE); q++) { const k = p + ',' + q; if (this.blocks.has(k) || this.work?.k === k) continue; const X = (p + 0.5) * SIDE - x, Z = (q + 0.5) * SIDE - z; need.push({ k, p, q, d: Math.max(0, Math.abs(X) - 14) + Math.abs(Z + 12) * 0.8 }); }
+    need.sort((a, b) => a.d - b.d); this.need = need; if (now) { while (this.work) this.lay(1e9); for (const o of need.filter(o => (o.q + 1) * SIDE > z - 52)) { this.start(o); this.lay(1e9); } this.need = need.filter(o => !this.blocks.has(o.k)); }
+    for (const [k, o] of this.blocks) { const [p, q] = k.split(',').map(Number), X = Math.abs((p + 0.5) * SIDE - x), Z = (q + 0.5) * SIDE - z; if (X > W + 50 || Z > 74 || Z < -150) { this.group.remove(o.g); wipeOut(o.g); this.blocks.delete(k); } }
+  }
+  start(o) { this.work = { k: o.k, it: block(o.p, o.q) }; }
+  // Sigue con la manzana o el sitio a medias durante 'ms' milésimas
+  lay(ms) { const t = performance.now(), w = this.work; for (;;) { const n = w.it.next(); if (n.done) { if (w.k) { this.blocks.set(w.k, n.value); this.group.add(n.value.g); } this.work = null; return; } if (performance.now() - t > ms) return; } }
+  // Los sitios se preparan de lejos, para que no haya tirones al llegar
+  prepare(x, z) { let b = 215, i = -1; LANDS.forEach((l, k) => { const d = hyp(l.at[0] - x, l.at[1] - z); if (!this.zones[k] && d < b) { b = d; i = k; } }); if (i >= 0) this.work = { i, it: this.assemble(i) }; }
+
+  // Luz, cielo y niebla: los de la ciudad y, según te acercas a un sitio, los suyos
+  tone(x, z) {
+    const o = this.arena < 0 ? mood(x, z) : { i: this.arena, t: this.arena ? 1 : 0 }, k = o.i + o.t; if (Math.abs(k - this.mixT) < 0.004) return; this.mixT = k; const th = blend(PLACES[0], LANDS[o.i].th, o.t);
+    paintSky(this.sky.userData.x, th.sky, th.haze); this.sky.needsUpdate = true; this.scene.fog.color.set(th.haze); shared.uRim.value.set(th.rim); shared.uRimK.value = th.rimK; shared.uGlow.value = glowOf(th); this.sway = th.sway; this.light?.(th, 1);
   }
   update(rdt, g) {
-    super.update(rdt, g); const [ox, oz] = this.arena < 0 ? [0, 0] : this.at(this.arena), X = g.x + ox, Z = g.z + oz, dt = rdt * (g.ts ?? 1);
-    if (this.jobs.length && (this.tick = (this.tick || 0) + 1) >= (g.input.m > 0.1 ? 26 : 5)) { this.tick = 0; this.jobs.shift()(); this.fit(); }
-    const th = LANDS[this.arena < 0 ? this.here(X, Z) : this.arena].th; if (th !== this.goal) { this.goal = th; this.toneT = 0; } if (this.toneT < 2.4) { this.toneT += rdt; this.tone(th, 1 - Math.exp(-2.6 * rdt)); }
-    for (const z of this.zones) { if (!z || z.i >= this.m) continue; if (z.up < 1) { z.up = Math.min(1, z.up + rdt / 1.1); z.g.scale.y = Math.max(0.01, eases(z.up)); } if (hyp(z.X - X, z.Z - Z) < 95) { z.city.update(dt, this.dance, this.arena < 0 ? [X - z.X, Z - z.Z] : null); for (const f of z.live) f(dt, shared.uTime.value); if (z.homes) for (const f of z.homes.userData.live) f(dt, shared.uTime.value); } }
-    if ((this.cullT = (this.cullT || 0) - rdt) <= 0) { this.cullT = 0.25; this.cull(X, Z, this.arena < 0 ? g.stroll.peek : null); }
-    if (this.arena < 0 && (this.pileT = (this.pileT || 0) - rdt) <= 0) { this.pileT = 0.4; this.piles(); }
+    super.update(rdt, g); const [ox, oz] = this.arena < 0 ? [0, 0] : this.at(this.arena), X = g.x + ox, Z = g.z + oz, dt = rdt * (g.ts ?? 1), calm = this.arena < 0;
+    this.tone(X, Z); this.floor.userData.go(X, Z);
+    if ((this.fillT = (this.fillT || 0) - rdt) <= 0) { this.fillT = 0.25; this.fill(X, Z); for (const q of this.zones) if (q) { const v = hyp(q.X - X, q.Z - Z) < 118 && q.Z < Z + 58; if (q.g.visible && !v) q.ground.material.map.dispose(); q.g.visible = v; } }
+    if (!this.work) { if (this.need?.length) this.start(this.need.shift()); else this.prepare(X, Z); } if (this.work) this.lay(3);
+    for (const z of this.zones) if (z?.g.visible) { z.city.update(dt, this.dance, calm ? [X - z.X, Z - z.Z] : null); for (const f of z.live) f(dt, shared.uTime.value); } for (const [, o] of this.blocks) for (const f of o.live) f(dt, shared.uTime.value);
+    { let j = null, d = 85; for (const q of joints) { const l = hyp(q.x - X, q.z - Z); if (l < d) { d = l; j = q; } } this.traffic.update(dt, j, X, Z); }
+    if (calm && (this.pileT = (this.pileT || 0) - rdt) <= 0) { this.pileT = 0.4; this.piles(); }
+    const f = this.fly; if (f) { f.t += rdt; const t = f.t; for (const e of f.o.leaves) { const s = e.userData.s; e.position.set(s * t * 9, Math.max(-6, t * 13 - 15 * t * t), -t * 12); e.rotation.set(-t * 5, s * t * 3, -s * t * 4); } f.o.sale.position.set(0, 2.1 + t * 16 - 15 * t * t, 0.4 + t * 6); f.o.sale.rotation.x = t * 7; if (t > 1.3) { this.fly = null; for (const e of f.o.leaves) { e.position.set(0, 0, 0); e.rotation.set(0, 0, 0); } this.fit(); } }
     const p = this.pop; if (p && (p.wait -= rdt) <= 0) { p.v += 60 * rdt; p.h -= p.v * rdt; if (p.h <= 0) { this.pop = null; p.b.position.y = 0.5; p.done?.(); this.squash = { b: p.b, t: 0 }; } else p.b.position.y = 0.5 + p.h; }
     const q = this.squash; if (q) { q.t += rdt; const a = Math.max(0, 1 - q.t / 0.7), w = Math.sin(q.t * 22) * a * 0.16; q.b.scale.set(TALL * (1 + w * 0.5), TALL * (1 - w), TALL * (1 + w * 0.5)); if (!a) { q.b.scale.setScalar(TALL); this.squash = null; } }
   }
