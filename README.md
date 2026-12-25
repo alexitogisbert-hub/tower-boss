@@ -9,7 +9,7 @@ Juego web 3D para móvil: `index.html`, `css/`, `js/`, `fonts/`, `img/` y `lib/`
 - Inglés: `js/text.js` (`?lang=en` o `?lang=es` para probar). Lo que falte por traducir lo avisa `node tools/viral.mjs`
 - Contadores anónimos: `js/count.js`. Hay que activar Web Analytics en el panel de Vercel; cada paso sale como una página: `/juega`, `/infinita`, `/termina`, `/repite`, `/comparte`, `/reto`
 - Viento y cajas fuertes: `js/hazards.js` · celebración al ganar: `js/party.js` · logo: modelo en `tools/logo/modelo.py` (Blender) y montaje en `tools/logo/icono.py`; original en `tools/logo/logo-1024.png` · imagen al compartir: `img/portada.jpg`
-- Escenario: `js/world.js` · rótulos y vallas: `js/signs.js` · tráfico y humo: `js/city.js` · balanceo de casas, árboles y banderas: `LIVE` en `js/gfx.js`
+- Nueve escenarios, uno por nivel (del 10 en adelante se repiten con otra luz): `js/places.js` · suelos pintados: `js/ground.js` · montaje del nivel y obstáculos: `js/world.js` · rótulos y vallas: `js/signs.js` · tráfico y humo: `js/city.js` · balanceo de casas, árboles y banderas: `LIVE` en `js/gfx.js`
 - Física de la torre: `js/tower.js` · banco de pruebas: `node tools/physics.mjs`
 - Prueba de recorrido con toques: `node tools/e2e.mjs <carpeta de capturas>`
 - Diseño en 8 tamaños de móvil: `node tools/mobile.mjs` · zoom en vertical: `WIDE` en `js/main.js`

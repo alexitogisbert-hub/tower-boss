@@ -104,8 +104,8 @@ const LIMB = `if (aFx.y != 0.) {
           vec2 q = vec2(transformed.y - aFx.z, transformed.z);
           transformed.y = aFx.z + q.x * cs - q.y * sn; transformed.z = q.x * sn + q.y * cs;
         }`;
-// Escenario vivo, animado en la tarjeta gráfica sin coste de dibujo. aFx.y = tipo + fase: 1 casa, 2 planta, 3 nube, 4 agua.
-// aFx.z = 0-1 ventana que se enciende y se apaga, 1-2 luz que parpadea, 2-3 bandera (distancia al mástil)
+// Escenario vivo, animado en la tarjeta gráfica sin coste de dibujo. aFx.y = tipo + fase: 1 casa, 2 planta, 3 nube, 4 agua,
+// 5 cae, 6 sube (aFx.z = altura del centro), 7 da vueltas a la plaza (aFx.z = aleteo), 8 flota. En los demás, aFx.z = 0-1 ventana que se enciende y se apaga, 1-2 luz que parpadea, 2-3 bandera (distancia al mástil)
 const LIVE = `float kd = floor(aFx.y), ph = fract(aFx.y) * 6.2832, hy = max(0., transformed.y);
         if (kd == 1.) {
           if (aFx.z >= 2.) transformed.y += sin(uTime * 7. - aFx.z * 6. + ph) * .3 * (aFx.z - 2.);
@@ -113,8 +113,11 @@ const LIVE = `float kd = floor(aFx.y), ph = fract(aFx.y) * 6.2832, hy = max(0., 
           transformed.xz += hy * (vec2(sin(uTime * 1.3 + ph), cos(uTime * 1.3 + ph)) * .014 * uHouse + uWind * .02);
         } else if (kd == 2.) { float q = pow(hy, 1.5); transformed.xz += q * (vec2(sin(uTime * 1.9 + ph), .7 * cos(uTime * 1.5 + ph)) * .035 * min(uDance, 2.) + uWind * .09); transformed.y += hy * .05 * uThump; }
         else if (kd == 3.) transformed.x += sin(uTime * .12 + ph) * 16.;
-        else if (kd == 4.) transformed.y += sin(uTime * 6. + ph) * .08;`, LIVEU = 'uniform float uTime, uDance, uHouse, uThump; uniform vec2 uWind;';
-const LAMPS = `if (aFx.z > 0. && aFx.z < 2.) { float q = fract(aFx.z), on = aFx.z < 1. ? smoothstep(-.06, .06, sin(uTime * (.22 + q * .3) + q * 60.) + .25) : step(0., sin(uTime * 4.4 + q * 6.2832)); vColor.rgb *= mix(vec3(.3, .45, .66), vec3(1.), on); vGlow.x *= mix(.3, 1., on); }`;
+        else if (kd == 4.) transformed.y += sin(uTime * 6. + ph) * .08;
+        else if (kd == 5. || kd == 6.) { float d = (kd == 5. ? -1. : .5) * (1. + ph * .16); transformed.y += mod(aFx.z + uTime * d, 15.) - aFx.z; transformed.xz += vec2(sin(uTime * .7 + ph * 7.), cos(uTime * .6 + ph * 5.)) * .7 + uWind * 3.; }
+        else if (kd == 7.) { float a = uTime * (.07 + ph * .006), c = cos(a), s = sin(a); transformed.xz = vec2(transformed.x * c - transformed.z * s, transformed.x * s + transformed.z * c); transformed.y += sin(uTime * 8. + ph * 3.) * aFx.z + sin(uTime * .8 + ph) * .4; }
+        else if (kd == 8.) transformed.y += sin(uTime * 1.1 + ph) * .2;`, LIVEU = 'uniform float uTime, uDance, uHouse, uThump; uniform vec2 uWind;';
+const LAMPS = `if (aFx.z > 0. && aFx.z < 2. && (aFx.y < 5. || aFx.y >= 8.)) { float q = fract(aFx.z), on = aFx.z < 1. ? smoothstep(-.06, .06, sin(uTime * (.22 + q * .3) + q * 60.) + .25) : step(0., sin(uTime * 4.4 + q * 6.2832)); vColor.rgb *= mix(vec3(.3, .45, .66), vec3(1.), on); vGlow.x *= mix(.3, 1., on); }`;
 // Luz de dibujo animado: la frontera entre luz y sombra es más marcada que en un Lambert normal.
 const RAMP = T.ShaderChunk.lights_lambert_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', 'float ndl = dot( geometryNormal, directLight.direction ); float dotNL = mix( saturate( ndl ), smoothstep( -.03, .4, ndl ) * .92, .7 );');
 

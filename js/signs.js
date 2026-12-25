@@ -4,7 +4,7 @@ import { canvasTex, toon, mesh } from './gfx.js';
 
 const SLAB = '"Alfa Slab One", Bungee, serif', CURSIVA = 'Yellowtail, "Brush Script MT", cursive', ROTU = '"Permanent Marker", "Comic Sans MS", cursive', GORDA = 'Bungee, Impact, sans-serif', LISA = 'Rubik, sans-serif';
 export const SIGN_FONTS = [['60px "Alfa Slab One"', 'BAR'], ['60px Yellowtail', 'Casa'], ['60px "Permanent Marker"', 'SE']];
-const W = 512, H = 128, AH = 256, COLS = 2, ROWS = 6, TH = ROWS * H + 2 * AH;   // 12 rótulos de 4:1 y 4 vallas de 2:1
+const W = 512, H = 128, AH = 256, COLS = 2;   // rótulos de 4:1 y vallas de 2:1, a dos columnas
 
 /* ---- Dibujitos ---- */
 const ICON = {
@@ -76,22 +76,46 @@ const TOWN = [
     S('neon', 'CHURROS 24 H', '', '#2a0f2e', '#ff9a3d', '#ffffff'), S('dibujo', 'AMOR DE MADRE', 'Tatuajes. No se borra', '#150f2b', '#ff8fd8', '#5ff2ff', { i: 'corazon' }), S('neon', 'Tarot Doña Nieves', 'YA SABÍA QUE VENDRÍAS', '#1d0f3d', '#b98cff', '#5ff2ff', { f: 1 }), S('bloque', 'BILLARES LA BANDA', '', '#0f5a4a', '#ffffff', '#06241d'),
     S('neon', 'SALA TUGURIO', 'ENTRADA CON CARA SERIA', '#0d0d26', '#7dff8a', '#ff5ad0', { x: 1 }), S('dibujo', 'POLLOS ASADOS', 'Hasta que se acaben', '#ffcf1f', '#7a1220', '#ff3b30', { i: 'gallo' }), S('neon', 'Cine Emperador', 'SESIÓN DOBLE', '#2b0d18', '#ff5a5a', '#ffe23d', { f: 1 }), S('mano', 'CERRADO', 'vuelvo en cinco minutos (martes)', '#d9d2f5', '#5a1fa0', '#2a1a1f')],
   ads: [A('s', 'MONOPOLIO S. A.', 'Gracias por no tener elección', '#120d2b', '#ffd21f', '#7a2bd6', { p: rayos }), A('c', 'Perfume N.º 3', 'El 1 y el 2 olían peor', '#3a1259', '#ffc9f3', '#12041f', { x: 188, w: 330, p: frasco }), A('g', 'PRÓXIMAMENTE', 'Aún no sabemos qué', '#0d3b56', '#5ff2ff', '#06202f'), A('g', 'RADIO|INSOMNIO', 'Toda la noche dando la lata', '#ff3d8b', '#ffffff', '#7a0f45')] },
+  { signs: [ // El Oeste
+    S('marco', 'SALOON LA ESPUELA', 'SE DISPARA FUERA', '#5a2a18', '#ffe2a8', '#e0a23c'), S('bloque', 'DINAMITA LOLA', 'TRATO DELICADO', '#c9301e', '#ffe9b8', '#6b140c'), S('mano', 'BANCO', 'ya robado. vuelva el lunes', '#f0dcb0', '#7a2a14', '#3a1d14'),
+    S('dibujo', 'EL HERRADOR', 'Caballos y zapatos', '#e8c98a', '#4a2414', '#8f4a22', { i: 'llave' }), S('marco', 'SHERIFF', 'SIESTA DE DOS A SEIS', '#23405e', '#ffe2a8', '#ffc93d'), S('cursiva', 'Hotel Cactus', 'CAMAS SIN PINCHOS', '#2f6b4a', '#fff0cf', '#14382a')],
+  ads: [A('s', 'SE BUSCA|FAJARDO', 'Recompensa: un café', '#f0dcb0', '#4a2414', '#d8b87c'), A('m', 'PRÓXIMA SOMBRA|A 40 KM', 'Ánimo', '#d2602a', '#fff0cf', '#7a2a14')] },
+  { signs: [ // La Sierra
+    S('cursiva', 'Chocolate Abuela', 'QUEMA, PERO COMPENSA', '#6b2f1c', '#fff0d8', '#3a150c'), S('bloque', 'ESQUÍS BATACAZO', 'ALQUILER Y ESCAYOLAS', '#1f5fae', '#ffffff', '#0d3468'), S('marco', 'BAR EL CARÁMBANO', 'TODO MUY FRÍO', '#0f3f5c', '#d9f3ff', '#8fd0ee'),
+    S('mano', 'REFUGIO SIN WIFI', 'pero con sopa', '#f3e4c8', '#8a2c1c', '#3a2a1f'), S('dibujo', 'EL TRINEO', 'Taller. Frenos aparte', '#ffffff', '#23405e', '#d2371f', { i: 'tornillo' }), S('cursiva', 'Quesos Marcial', 'SE HUELEN DESDE EL VALLE', '#ffd54a', '#5a3410', '#ffefb0')],
+  ads: [A('g', 'PISTA NEGRA|MUY NEGRA', 'Usted verá', '#1a2438', '#ffffff', '#46618f'), A('c', 'Mantas Eulalia', 'Pican, pero abrigan', '#c2352b', '#fff0d8', '#6b140c')] },
+  { signs: [ // La Feria
+    S('bloque', 'TREN DE LA BRUJA', 'LA ESCOBA VA EN SERIO', '#6a2fb0', '#ffe23d', '#32115c'), S('bloque', 'TÓMBOLA ANTOJO', 'SIEMPRE TOCA (UN PEINE)', '#ffd21f', '#d21f4e', '#ffffff'), S('cursiva', 'Algodón Dulce', 'SE COME Y SE LLEVA PUESTO', '#ff8fc4', '#ffffff', '#c93b7e'),
+    S('marco', 'TIRO AL PATO', 'EL PATO YA LO SABE', '#0f7f86', '#fff3c4', '#ffd21f'), S('bloque', 'CASA DEL TERROR', 'LOS PRECIOS, DENTRO', '#1d1433', '#8dff7a', '#3a1f66'), S('cursiva', 'Gofres Maruja', 'CON TODO', '#fff0c9', '#c4461d', '#f3c27a')],
+  ads: [A('g', 'PERRITO|PILOTO', 'Aún no lo ha ganado nadie', '#27b5c9', '#ffffff', '#0d5f6d', { p: rayos }), A('s', 'LA NORIA|NO PARA', 'Literalmente', '#ff3f6e', '#fff3c4', '#8f1238', { p: rayos })] },
+  { signs: [ // El Puerto
+    S('dibujo', 'LONJA EL PULPO', 'Fresco. Casi todo', '#e9f7ff', '#0d4f86', '#1f7fc2', { i: 'pez' }), S('bloque', 'ADUANAS', '¿ALGO QUE DECLARAR?', '#173a52', '#ffffff', '#ff6a3d'), S('dibujo', 'CANTINA EL ANCLA', 'Se bebe de pie', '#ffd23a', '#2a1a1f', '#b5281c', { i: 'jarra' }),
+    S('bloque', 'GRÚAS SUJETA', 'CASI NUNCA SE NOS CAE', '#ffc928', '#23252e', '#ffffff'), S('marco', 'NAUFRAGIOS S. L.', 'COMPRA Y VENTA', '#22384a', '#f0e2c0', '#7fc4d6'), S('mano', 'ALMACÉN 13', 'no preguntar', '#d9dfe3', '#b5281c', '#23252e')],
+  ads: [A('g', 'CAJAS FUERTES|MUY FUERTES', 'Probadas desde arriba', '#1c4a63', '#ffd21f', '#0b2433'), A('c', 'Cruceros Mareo', 'Bolsa incluida', '#ff6a3d', '#ffffff', '#9c2f12')] },
+  { signs: [ // La costa
+    S('mano', 'CHIRINGUITO PEPE', 'paella sobre las tres', '#fff3d6', '#0f7f9c', '#ff6a3d'), S('cursiva', 'Helados Siroco', 'CORRA', '#ff8fb8', '#ffffff', '#c93b6e'), S('marco', 'HAMACAS DE ORO', 'NO ES UNA FORMA DE HABLAR', '#1a1a24', '#ffd76a', '#d9a93f'),
+    S('bloque', 'SURF SIN OLAS', 'HAY QUE CREER', '#18a5b8', '#ffffff', '#0b5f70'), S('bloque', 'FACTOR 100', 'CREMAS Y CEMENTOS', '#ffb52e', '#ffffff', '#c4611a'), S('cursiva', 'Hostal Marea Alta', 'TRAIGA BOTAS', '#23507a', '#e6faff', '#0f2c47')],
+  ads: [A('c', 'Costa Dorada', 'Se ruega no arañar', '#ffcf3d', '#7a3d0c', '#fff0b8', { p: rayos }), A('g', 'PISOS A PIE|DE AGUA', 'A veces dentro', '#18a5b8', '#ffffff', '#0b5f70')] },
+  { signs: [ // La Luna
+    S('neon', 'GRAVEDAD CERO', 'LAS COPAS SE VAN SOLAS', '#11152e', '#5ff2ff', '#ffe23d'), S('bloque', 'OXÍGENO A GRANEL', 'RESPIRE Y PAGUE', '#e9eef8', '#2f5fd0', '#a9bdf0'), S('neon', 'Motel El Cráter', 'SILENCIO TOTAL', '#1a1138', '#ff8fd8', '#8ff7ff', { f: 1 }),
+    S('dibujo', 'QUESO LUNAR', 'Eran piedras. Perdón', '#ffe07a', '#3d3a5c', '#8a7fc0', { i: 'jarra' }), S('dibujo', 'TALLER PLATILLO', 'Abducciones aparte', '#d9dff0', '#23264a', '#6a5cff', { i: 'llave' }), S('mano', 'SE VENDE PARCELA', 'soleada catorce días seguidos', '#eef0f7', '#c5281c', '#3d3a5c')],
+  ads: [A('g', 'LA TIERRA|QUEDA LEJOS', 'Compre aquí', '#1a2a6b', '#5ff2ff', '#0b1236'), A('s', 'MONOPOLIO S. A.', '¿Qué se creía?', '#120d2b', '#ffd21f', '#7a2bd6', { p: rayos })] },
 ];
 
 // Acumula carteles y los convierte en una sola malla con una sola textura
 export class Signs {
-  constructor(zi, r) { this.zi = zi; this.r = r; this.n = r() * 12 | 0; this.m = r() * 4 | 0; this.p = []; this.c = []; this.f = []; this.uv = []; this.nr = []; }
-  next(near) { return near ? this.q = ((this.q ?? this.n) + 1) % 12 : this.n = (this.n + 5) % 12; }   // la primera fila no repite tienda
+  constructor(zi, r) { this.zi = zi; this.r = r; this.N = TOWN[zi].signs.length; this.A = TOWN[zi].ads.length; this.rows = Math.ceil(this.N / COLS); this.th = this.rows * H + Math.ceil(this.A / COLS) * AH; this.n = r() * this.N | 0; this.m = r() * this.A | 0; this.p = []; this.c = []; this.f = []; this.uv = []; this.nr = []; }
+  next(near) { return near ? this.q = ((this.q ?? this.n) + 1) % this.N : this.n = (this.n + 5) % this.N; }   // la primera fila no repite tienda
   color(i) { const d = TOWN[this.zi].signs[i]; return d.k === 'mano' ? '#8a5a36' : d.c; }
   // esquinas a, b, c, d (abajo izq., abajo dcha., arriba dcha., arriba izq.); kind: rótulo o valla
   put(q, n, i, wide, beat, glow) {
-    const x0 = i % COLS * W, y0 = wide ? ROWS * H + (i / COLS | 0) * AH : (i / COLS | 0) * H, h = wide ? AH : H, U = [[x0 + 2, y0 + h - 2], [x0 + W - 2, y0 + h - 2], [x0 + W - 2, y0 + 2], [x0 + 2, y0 + 2]].map(([a, b]) => [a / (W * COLS), 1 - b / TH]);
+    const x0 = i % COLS * W, y0 = wide ? this.rows * H + (i / COLS | 0) * AH : (i / COLS | 0) * H, h = wide ? AH : H, U = [[x0 + 2, y0 + h - 2], [x0 + W - 2, y0 + h - 2], [x0 + W - 2, y0 + 2], [x0 + 2, y0 + 2]].map(([a, b]) => [a / (W * COLS), 1 - b / this.th]);
     for (const k of [0, 1, 2, 0, 2, 3]) { this.p.push(...q[k]); this.uv.push(...U[k]); this.nr.push(...n); this.c.push(1, 1, 1); this.f.push(glow, beat, 0); }
   }
-  ad(q, n, beat, glow) { this.put(q, n, this.m = (this.m + 1) % 4, true, beat, glow); }
+  ad(q, n, beat, glow) { this.put(q, n, this.m = (this.m + 1) % this.A, true, beat, glow); }
   build() {
     const g = new T.BufferGeometry(), at = (k, a, n) => g.setAttribute(k, new T.Float32BufferAttribute(a, n)); at('position', this.p, 3); at('normal', this.nr, 3); at('color', this.c, 3); at('aFx', this.f, 3); at('uv', this.uv, 2);
-    const { signs, ads } = TOWN[this.zi], r = this.r, mat = toon(false, true); mat.map = canvasTex(W * COLS, TH, x => { const cell = (X, Y, h, go) => { x.save(); x.beginPath(); x.rect(X, Y, W, h); x.clip(); x.translate(X, Y); go(); x.restore(); }; signs.forEach((d, i) => cell(i % COLS * W, (i / COLS | 0) * H, H, () => board(x, d, r))); ads.forEach((d, i) => cell(i % COLS * W, ROWS * H + (i / COLS | 0) * AH, AH, () => ad(x, d, r))); }, { aniso: 8 });
+    const { signs, ads } = TOWN[this.zi], r = this.r, mat = toon(false, true); mat.map = canvasTex(W * COLS, this.th, x => { const cell = (X, Y, h, go) => { x.save(); x.beginPath(); x.rect(X, Y, W, h); x.clip(); x.translate(X, Y); go(); x.restore(); }; signs.forEach((d, i) => cell(i % COLS * W, (i / COLS | 0) * H, H, () => board(x, d, r))); ads.forEach((d, i) => cell(i % COLS * W, this.rows * H + (i / COLS | 0) * AH, AH, () => ad(x, d, r))); }, { aniso: 8 });
     const m = mesh(g, false, mat, true); m.receiveShadow = false; m.matrixAutoUpdate = false; return m;
   }
 }
