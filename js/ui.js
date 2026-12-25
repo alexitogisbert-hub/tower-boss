@@ -37,15 +37,16 @@ export class UI {
     $('inf').onclick = $('toInf').onclick = () => { audio.play('tap'); this.skip(); this.wipe(() => app.inf()); };
     $('share').onclick = async () => { audio.play('tap'); count('comparte'); const how = await this.sharer.send(); if (how === 'copied') { $('shareT').textContent = t('Enlace copiado'); clearTimeout(this.ctS); this.ctS = setTimeout(() => $('shareT').textContent = this.shareL, 2200); } };
     $('zPrev').onclick = () => this.pickZone(-1); $('zNext').onclick = () => this.pickZone(1);
-    $('snd').onclick = () => { this.save.d.mute = !this.save.d.mute; audio.set(!this.save.d.mute); this.sound(); this.save.write(); };
+    const box = $('opts'), flip = k => { this.save.d[k] = !this.save.d[k]; this.sound(); this.save.write(); audio.play('tap'); }; $('swMus').onclick = () => flip('quiet'); $('swSfx').onclick = () => flip('mute');
+    $('set').onclick = () => { audio.play('tap'); box.showModal(); }; $('optX').onclick = () => { audio.play('tap'); box.close(); }; box.onclick = e => { if (e.target === box) box.close(); };   // tocar fuera también cierra
     $('tabs').onclick = e => { const k = e.target.closest('button')?.dataset.t; if (k) { this.open = !(PHONE.matches && this.open && k === this.tab); this.tab = k; audio.play('tap'); this.menu(); } };
     $('shut').onclick = () => this.shut(); PHONE.addEventListener('change', () => this.menu());
     $('cards').onclick = e => { const b = e.target.closest('[data-buy]'); if (b) this.buy(b.dataset.buy, b.dataset.k, b); };
     document.addEventListener('click', e => { const b = e.target.closest?.('button'); if (b?.isConnected && !b.dataset.buy) boing(b); }); document.addEventListener('touchstart', () => {}, { passive: true });
     $('again').onclick = () => { audio.play('tap'); this.skip(); count('repite'); this.wipe(() => this.wasInf ? app.inf() : app.play(this.nextZone)); }; $('toMenu').onclick = () => { audio.play('tap'); this.skip(); this.wipe(() => { this.tab = 'up'; app.menu(!this.wasInf); }); };
-    this.sound(); audio.set(!d.mute);
+    this.sound();
   }
-  sound() { $('snd').querySelector('use').setAttribute('href', this.save.d.mute ? '#i-off' : '#i-on'); $('snd').setAttribute('aria-label', t(this.save.d.mute ? 'Activar sonido' : 'Silenciar')); }
+  sound() { const d = this.save.d; audio.set(!d.mute, !d.quiet); $('swMus').setAttribute('aria-checked', !d.quiet); $('swSfx').setAttribute('aria-checked', !d.mute); }
   screen(s) { clearTimeout(this.bt); if (s !== 'game') for (const i of ['banner', 'shout']) $(i).className = ''; $('vig').style.opacity = 0; this.vig = 0; $('menu').hidden = s !== 'menu'; $('hud').hidden = s !== 'game'; $('end').hidden = s !== 'end'; if (s !== 'game') { $('stick').hidden = true; $('hint').hidden = true; } }
   pickZone(k) { const d = this.save.d, z = d.sel + k; if (z < 0 || z > d.zone) return; d.sel = z; this.save.write(); audio.play('tap'); this.menu(); this.app.zone(z); anim($('zName').parentNode, [{ transform: `translateX(${k * 34}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: SPRING }); }
 
@@ -100,12 +101,12 @@ export class UI {
     if (this.set('flo', g.inf ? g.n : `${g.n}/${g.cap}`)) { if (g.n > (this.shownN || 0)) pop($('flo').parentNode, 1.28); this.shownN = g.n; } this.width('hpFill', g.hp / g.maxHp); this.width('trackFill', Math.min(1, g.t / BOSS_AT)); const low = g.hp < g.maxHp * 0.35; if (low !== this.low) { this.low = low; document.querySelector('.hp').classList.toggle('low', low); }
     const vig = Math.max(g.hurtF * 0.8, low && g.state === 'play' ? 0.35 + 0.2 * Math.sin(g.clock * 6) : 0); if (Math.abs(vig - (this.vig || 0)) > 0.02) { this.vig = vig; $('vig').style.opacity = vig.toFixed(2); }
     if (this.hintOn && (g.t > 9 || g.n > 0)) { this.hintOn = false; $('hint').hidden = true; } else if (this.hintOn && hypot(g) > 2 && !this.h2) { this.h2 = true; $('hintT').textContent = t('Golpea y pisa el círculo para construir'); $('hint').classList.add('top'); }
-    if (!this.save.d.whip || this.latK) this.whipTip(g);
+    this.whipTip(g);
   }
-  // Aviso del latigazo: sale con dos pisos, 14 s por partida, hasta que des el primero. El aro se llena con la carga
+  // Aviso del latigazo: sale siempre que llevas más de media vuelta seguida (0,6; un cambio de sentido no llega). Hasta que das el primero, además, 14 s al tener dos pisos. El aro se llena con la carga
   whipTip(g) {
     const d = this.save.d; if (g.stats.whips && !d.whip) { d.whip = true; this.save.write(); }
-    const can = !d.whip && g.state === 'play' && g.n > 1 && !g.boss; if (can) this.latAt ||= g.t; const on = can && (g.t - this.latAt < 14 || g.charged), go = on && g.charged, k = on ? go ? g.input.k ? 3 : 2 : 1 : 0;
+    const can = g.state === 'play' && g.n > 1, teach = can && !d.whip && !g.boss; if (teach) this.latAt ||= g.t; const on = can && (g.charged || g.chargeK > (this.latK ? 0.12 : 0.6) || (teach && g.t - this.latAt < 14)), go = on && g.charged, k = on ? go ? g.input.k ? 3 : 2 : 1 : 0;
     if (k !== this.latK) { this.latK = k; $('lat').hidden = !k; $('lat').classList.toggle('ya', go); if (k) { $('latB').textContent = t(go ? '¡Ahora!' : 'Latigazo'); $('latT').textContent = t(go ? k > 2 ? 'Suelta las teclas' : 'Suelta el dedo' : 'Corre en círculo sin parar'); } if (go) pop($('lat').firstElementChild, 1.4); }
     if (on) $('latR').style.strokeDashoffset = 100 - Math.round((g.chargeK || 0) * 100);
   }

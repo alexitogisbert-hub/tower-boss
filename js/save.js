@@ -1,7 +1,8 @@
 // Progreso permanente: localStorage siempre, y copia en la cuenta si la página define window.cuenta().
 const KEY = 'imperio-a-cuestas-1';   // nombre antiguo del juego: se mantiene para no perder partidas guardadas
-const fresh = () => ({ v: 1, capital: 0, earned: 0, spent: 0, lvl: {}, mast: {}, biz: [], carrier: 'bici', owned: ['bici'], zone: 0, sel: 0, best: {}, runs: 0, inf: 0, mute: false, whip: false });
-const merge = s => ({ ...fresh(), ...JSON.parse(JSON.stringify(s)) });
+const fresh = () => ({ v: 1, capital: 0, earned: 0, spent: 0, lvl: {}, mast: {}, biz: [], carrier: 'bici', owned: ['bici'], zone: 0, sel: 0, best: {}, runs: 0, inf: 0, mute: false, quiet: false, whip: false });
+// mute: sin sonidos · quiet: sin música. Antes un solo botón apagaba las dos cosas: quien lo tenía apagado sigue sin ninguna
+const merge = s => ({ ...fresh(), quiet: !!s.mute, ...JSON.parse(JSON.stringify(s)) });
 const valid = d => d && d.v === 1 && typeof d.capital === 'number';
 export class Save {
   constructor(onRemote) { this.d = fresh(); this.ref = null; try { const s = JSON.parse(localStorage.getItem(KEY)); if (valid(s)) this.d = merge(s); } catch { /* sin almacenamiento */ } this.link(onRemote); }

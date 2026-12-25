@@ -1,5 +1,5 @@
-// Los efectos se sintetizan aquí mismo. La música son tres canciones de music/ (CC0) y solo se descarga la que toca, con el sonido puesto.
-let ac, master, noise, on = true;
+// Los efectos se sintetizan aquí mismo. La música son tres canciones de music/ (CC0) y solo se descarga la que toca, si la música está puesta.
+let ac, master, noise, on = true, songs = true;
 const last = {};
 export const audio = {
   init() {
@@ -12,7 +12,7 @@ export const audio = {
       noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     } catch { ac = null; }
   },
-  set(v) { on = v; if (master) master.gain.setTargetAtTime(v ? 0.55 : 0, ac.currentTime, 0.03); tune(); },
+  set(v, m) { on = v; songs = m; if (master) master.gain.setTargetAtTime(v ? 0.55 : 0, ac.currentTime, 0.03); tune(); },
   pause(p) { if (ac) p ? ac.suspend() : ac.resume(); },
   // 0 menú · 1 partida · 2 jefe · 3 silencio. «boss»: la partida tiene jefe
   music(k, b = false) { want = k; boss = b; clearTimeout(ahead); tune(); },
@@ -28,14 +28,14 @@ let want = 3, aim = 3, now = null, boss = false, ahead;
 const file = k => files[k] ||= fetch(SONGS[k][0]).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(e => { files[k] = null; throw e; });
 function hush(secs) { if (!now) return; const { s, g } = now, t = ac.currentTime; now = null; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.setTargetAtTime(0, t, secs / 4); s.stop(t + secs * 1.5); }
 async function tune() {
-  const k = ac && on ? want : 3; if (k === aim) return; aim = k;
+  const k = ac && songs ? want : 3; if (k === aim) return; aim = k;
   if (k === 3) return hush(0.5);
   if (now?.k === k) return;
   try {
     const b = await ac.decodeAudioData((await file(k)).slice(0)); if (aim !== k || now?.k === k) return;   // ya ha cambiado el momento
     hush(0.6); const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime + (k === 2 ? 0.9 : 0.1); s.buffer = b; s.loop = true; s.loopStart = PAD; s.loopEnd = PAD + SONGS[k][1];   // la del jefe espera a que acabe su aviso
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(VOL, t + 0.25); s.connect(g).connect(ac.destination); s.start(t, PAD); now = { k, s, g };
-    if (boss) ahead = setTimeout(() => on && file(2).catch(() => {}), 60e3);   // la del jefe se baja con la partida en marcha, para que entre a tiempo
+    if (boss) ahead = setTimeout(() => songs && file(2).catch(() => {}), 60e3);   // la del jefe se baja con la partida en marcha, para que entre a tiempo
   } catch { if (aim === k) aim = 3; }   // sin conexión: se juega sin música y se prueba en el siguiente cambio
 }
 const GAP = { cash: 0.045, hit: 0.05, boom: 0.08, creak: 0.28, shot: 0.07, zap: 0.1, step: 0.2, laser: 0.14, bite: 0.12, firework: 0.12, note: 0.02, heal: 0.2 };
