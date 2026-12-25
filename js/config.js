@@ -83,12 +83,14 @@ export const ENEMIES = {
   case:      { hp: 46,  spd: 5.0, r: 0.6,  dmg: 11,  kick: 6,   cash: 8, scale: 1.15, hop: true },
   bomb:      { hp: 26,  spd: 4.7, r: 0.55, dmg: 16, kick: 10,  cash: 7,  scale: 1.15, bomb: true },
   thief:     { hp: 60,  spd: 5.6, r: 0.5,  dmg: 0,  kick: 1.5, cash: 10, scale: 1.15, thief: true },
+  mono:      { hp: 30,  spd: 5.2, r: 0.45, dmg: 0,  kick: 3.2, cash: 7,  scale: 1.1, climb: true },   // trepa a la torre y la zarandea
   brute:     { hp: 170, spd: 2.5, r: 1.0,  dmg: 20, kick: 13,  cash: 25, scale: 1.2, big: true },
 };
 export const BOSS = [
   { hp: 7500, spd: 3.0, r: 1.7, dmg: 20, kick: 14, cash: 180, scale: 2.1, moves: ['charge', 'slam', 'call'] },
   { hp: 10000, spd: 3.0, r: 1.6, dmg: 20, kick: 14, cash: 260, scale: 2.1, moves: ['fan', 'slam', 'charge', 'slam'] },
   { hp: 13000, spd: 3.2, r: 1.8, dmg: 24, kick: 15, cash: 380, scale: 2.2, moves: ['slam', 'charge', 'fan', 'call'] },
+  { hp: 11000, spd: 3.1, r: 1.8, dmg: 20, kick: 13, cash: 420, scale: 2.0, moves: ['charge', 'hang', 'slam', 'monkeys'] },   // Don Gorilón, el de la Selva
 ];
 // Un nivel, una amenaza nueva. Lo que entra en un nivel se queda en todos los siguientes.
 // [tipo, peso, desde la oleada, desde el nivel]
@@ -100,5 +102,6 @@ export const WIND_AT = 4, SAFES_AT = 6, ELITE_AT = 7, TWIN_AT = 8;   // nivel (d
 export const NEWS = ['Don Fajardo quiere su parte', 'Llega la inspección', 'Maletines con muelles', 'Bombas con patas', 'Se levanta viento', 'Carteristas sueltos', 'Caen cajas fuertes', 'Matones bañados en oro', 'Dos jefes a la vez'];
 export const news = z => NEWS[z] || 'Todo junto y sin descanso';
 // Cómo crece todo con el nivel (z desde 0). La vida sube más deprisa que las mejoras: hay que invertir para avanzar.
+export const LAST = 7.6;   // tope para los niveles 9 y 10: traen dos jefes y son la puerta de la ciudad, no un muro
 export const zoneScale = z => ({ hp: 1 + 0.3 * z + 0.017 * z * z, cash: 1 + 0.2 * z, dmg: 1 + 0.11 * z, kick: 1 + 0.04 * z, price: 1 + 0.22 * z });
 for (const list of [FLOORS, UPGRADES, CARRIERS]) for (const o of Object.values(list)) for (const k of ['name', 'short', 'desc']) if (o[k]) o[k] = t(o[k]);

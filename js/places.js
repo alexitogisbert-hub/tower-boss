@@ -369,7 +369,7 @@ const NOCHE = {
 const WALLS = ['#ff7f5e', '#ffb09a', '#ffc94d', '#fff0d8', '#35b8a6', '#f2587a'], CIUDAD = {
   valla(b, i) { b.box(0.2, 0.36, 2.1, '#ffffff', 0, 0.58, 0, { c: 0.07 }); for (const t of [-0.72, 0, 0.72]) b.box(0.22, 0.37, 0.36, '#ff3b30', 0, 0.58, t, { c: 0.02, line: false }); for (const t of [-0.75, 0.75]) b.box(0.3, 0.42, 0.18, '#4a4152', 0, 0.21, t, { c: 0.05 }); },
   planta: (b, x, z, k, r2, front, th) => tree(b, x, z, k, th.night, r2() < 0.36), farola: (b, x, z, th) => lamp(b, x, z, th.night), casa: c => building(c.b, c.th, c.x, c.z, 5.6 + c.r() * 1.4, c.h, 5.6 + c.r() * 1.4, c.r, c.r2, c.chim, c.signs) };
-export const BOSSES = ['Don Fajardo', 'Doña Virtudes', 'Monopolio S. A.'];
+export const BOSSES = ['Don Fajardo', 'Doña Virtudes', 'Monopolio S. A.', 'Don Gorilón'];
 // solids: qué hace de obstáculo en cada una de las cuatro esquinas. El hueco que ocupa cada letra es fijo: A 1,35 · B, D, N, M y P 1,2 · C 1,95
 export const PLACES = [
   { name: 'El Barrio', kit: CIUDAD, floor: 'losa', cones: true, via: ['TAXI', 'BUS', 'DESPACIO'], solids: ['kiosk', 'planter', 'fountain', 'planter'], sway: 2, clouds: '#ffffff',
@@ -409,4 +409,4 @@ const again = z => Math.floor(z / 9) % 2;
 export const placeName = z => tr(z % 9 === 8 && again(z) ? MARS.name : PLACES[z % 9].name);
 export const placeLight = z => again(z) && z % 9 < 8 ? tr(z % 9 === 2 ? 'Al alba' : 'De noche') : '';
 export const placeOf = z => { const p = PLACES[z % 9]; return again(z) ? { ...p, ...(p.kit === LUNA ? MARS : p.night ? DAWN : NIGHT) } : p; };
-export { STREET, SOLID, cone, dim };
+export { STREET, SOLID, cone, dim, building, open, shut, skin, sign, wig, prism, drift, barrel, of };

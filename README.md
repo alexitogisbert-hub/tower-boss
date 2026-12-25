@@ -7,11 +7,12 @@ Juego web 3D para móvil: `index.html`, `css/`, `js/`, `fonts/`, `music/`, `img/
 - Torre infinita: números en `INF` (`js/config.js`), reglas en «Torre infinita» de `js/game.js` · los niveles no la usan
 - Compartir: foto y enlace de reto (`?reto=84`) en `js/share.js`, encuadre de la foto en `shot()` de `js/main.js`
 - Inglés: `js/text.js` (`?lang=en` o `?lang=es` para probar). Lo que falte por traducir lo avisa `node tools/viral.mjs`
-- Contadores anónimos: `js/count.js`. Hay que activar Web Analytics en el panel de Vercel; cada paso sale como una página: `/juega`, `/infinita`, `/termina`, `/repite`, `/comparte`, `/reto`
+- Contadores anónimos: `js/count.js`. Hay que activar Web Analytics en el panel de Vercel; cada paso sale como una página: `/juega`, `/infinita`, `/termina`, `/repite`, `/comparte`, `/reto`, `/ciudad`, `/zona` (batalla en una zona), `/zona1`… (zona conquistada)
 - Icono de inicio y pantalla completa: `app.webmanifest` y `APP` en `js/main.js`
 - Música: tres canciones CC0 en `music/` (autores en `music/LICENCIAS.txt`); volumen `VOL` y cambios en `js/audio.js` · ajustes de música y sonidos: `#opts` en `index.html` · prueba: `node tools/music.mjs`
 - Viento y cajas fuertes: `js/hazards.js` · celebración al ganar: `js/party.js` · logo: modelo en `tools/logo/modelo.py` (Blender) y montaje en `tools/logo/icono.py`; original en `tools/logo/logo-1024.png` · imagen al compartir: `img/portada.jpg`
-- Nueve escenarios, uno por nivel (del 10 en adelante se repiten con otra luz): `js/places.js` · suelos pintados: `js/ground.js` · montaje del nivel y obstáculos: `js/world.js` · rótulos y vallas: `js/signs.js` · tráfico y humo: `js/city.js` · balanceo de casas, árboles y banderas: `LIVE` en `js/gfx.js`
+- Tu ciudad (después del nivel 10): zonas, precios, dificultad, jefes y lo que da cada torre en `js/lands.js` · montaje del mapa: `js/town.js` · paseo, compras y cobros: `js/stroll.js` · La Selva: `js/selva.js` · para probarla sin tocar la partida de verdad: `?ciudad` · prueba: `node tools/city.mjs` · probabilidad de ganar: `node tools/odds.mjs 20 "9:350000,L1:380000"`
+- Nueve escenarios, uno por nivel (el 10 repite el primero con otra luz): `js/places.js` · suelos pintados: `js/ground.js` · montaje del nivel y obstáculos: `js/world.js` · rótulos y vallas: `js/signs.js` · tráfico y humo: `js/city.js` · balanceo de casas, árboles y banderas: `LIVE` en `js/gfx.js`
 - Física de la torre: `js/tower.js` · banco de pruebas: `node tools/physics.mjs`
 - Prueba de recorrido con toques: `node tools/e2e.mjs <carpeta de capturas>`
 - Diseño en 8 tamaños de móvil: `node tools/mobile.mjs` · zoom en vertical: `WIDE` en `js/main.js`

@@ -327,6 +327,19 @@ export const ENEMY_GEO = {
     return b.build();
   },
   /* Jefes: miden ~2 y se escalan */
+  mono() { // mono de la Selva: chaleco, fez y un plátano
+    const b = new B({ lod: 0.72 }), F = '#8f5a34', D2 = '#6e4226', C2 = '#f3cda0', H = [0.13, 0.8], hy = 1.1, hr = 0.38;
+    for (const s of [-1, 1]) {
+      const leg = [s, 0.4], arm = [-s * 1.1, 0.78]; b.cap(0.1, 0.16, F, s * 0.17, 0.27, 0, { limb: leg, rz: s * 0.25 }); b.sph(0.15, C2, s * 0.21, 0.1, 0.09, { sy: 0.6, sz: 1.5, limb: leg, seg: 9 });
+      b.cap(0.085, 0.36, F, s * 0.4, 0.58, 0.04, { rz: s * 0.4, limb: arm }); b.sph(0.13, C2, s * 0.52, 0.32, 0.09, { limb: arm, seg: 9 });
+      b.sph(0.19, F, s * hr * 1.08, hy + 0.04, -0.03, { limb: H, seg: 10, sz: 0.55 }); b.sph(0.12, '#ffb08f', s * hr * 1.1, hy + 0.04, 0.045, { limb: H, seg: 8, sz: 0.4, line: false }); b.sph(0.19, C2, s * 0.14, hy + 0.06, 0.235, { limb: H, seg: 10, sy: 1.12, sz: 0.9, line: false });
+    }
+    b.lat(TORSO, F, 0, 0.3, 0, { sx: 0.29, sy: 0.56, sz: 0.26 }); b.sph(0.19, C2, 0, 0.52, 0.13, { sy: 1.2, sz: 0.75, seg: 10, line: false }); for (const s of [-1, 1]) b.box(0.17, 0.4, 0.4, '#e8433a', s * 0.21, 0.58, 0.02, { c: 0.07, rz: -s * 0.1, line: false });
+    b.sph(hr, F, 0, hy, 0, { seg: 15, limb: H }); b.sph(0.23, C2, 0, hy - 0.16, 0.24, { limb: H, seg: 12, sx: 1.22, sy: 0.82, sz: 0.82 }); b.box(0.24, 0.035, 0.05, D2, 0, hy - 0.215, 0.425, { limb: H, c: 0.01, line: false }); for (const s of [-1, 1]) b.sph(0.03, D2, s * 0.05, hy - 0.08, 0.425, { limb: H, seg: 5, line: false }); b.box(0.13, 0.055, 0.05, '#ffffff', 0, hy - 0.245, 0.42, { limb: H, c: 0.01, line: false });
+    eyes(b, { hy, hr, x: 0.38, y: 0.2, s: 0.25, limb: H, brow: D2, mood: 0.8 }); b.cyl(0.15, 0.2, 0.2, '#e8433a', 0.05, hy + 0.42, -0.03, { limb: H, seg: 12, rz: -0.12 }); b.cyl(0.03, 0.03, 0.1, '#ffcf1f', 0.06, hy + 0.55, -0.03, { limb: H, seg: 5, line: false }); b.box(0.05, 0.18, 0.05, '#ffcf1f', 0.2, hy + 0.45, 0.05, { limb: H, c: 0.01, line: false });
+    for (let i = 0; i < 9; i++) { const a = -0.5 + i * 0.44, R = 0.24; b.sph(0.062 - i * 0.002, i % 2 ? F : D2, 0.02 + i * 0.012, 0.62 + Math.sin(a) * R + (i < 3 ? -0.1 + i * 0.05 : 0), -0.46 - Math.cos(a) * R * 0.9, { seg: 6, line: false }); } b.cap(0.055, 0.2, D2, 0, 0.44, -0.32, { rx: 1.1, seg: 6, line: false });
+    b.tor(0.2, 0.062, '#ffd21f', 0.62, 0.42, 0.2, { arc: 2.4, seg: 8, ry: 1.2, limb: [-1.1, 0.78] }); return b.build();
+  },
   boss0() { // Don Fajardo, dueño del barrio
     const b = new B(), sk = '#cf8b5c', N0 = '#ff6a00', K = '#221d34', H = [0.07, 1.6];
     for (const s of [-1, 1]) {
@@ -379,6 +392,22 @@ export const ENEMY_GEO = {
     for (const s of [-1, 1]) b.box(0.24, 0.15, 0.06, '#ff3b30', s * 0.17, 2.14, 0.455, { glow: 1, rz: s * 0.32, c: 0.05, limb: H, line: false }); b.tor(0.2, 0.035, GOLD, 0.18, 2.14, 0.48, { glow: 0.4, seg: 16, limb: H, line: false }); b.cyl(0.012, 0.012, 0.5, GOLD, 0.37, 1.9, 0.45, { glow: 0.4, seg: 5, limb: H });
     for (let i = 0; i < 6; i++) b.box(0.1, 0.12, 0.06, '#ffffff', -0.275 + i * 0.11, 1.86, 0.43, { glow: 0.3, c: 0.015, limb: H, line: false });
     b.cyl(0.68, 0.68, 0.09, K, 0, 2.46, 0.06, { seg: 22, limb: H }); b.lat([[0, 0], [0.92, 0], [0.86, 0.3], [1, 0.94], [0.94, 1], [0, 0.98]], K, 0, 2.48, 0.06, { sx: 0.46, sy: 0.66, sz: 0.46, seg: 20, limb: H }); b.cyl(0.435, 0.435, 0.15, '#ff3b30', 0, 2.6, 0.06, { seg: 20, glow: 0.25, limb: H, line: false }); b.box(0.2, 0.17, 0.06, GOLD, 0, 2.6, 0.49, { glow: 0.5, c: 0.03, limb: H, line: false });
+    return b.build();
+  },
+  boss3() { // Don Gorilón: camina sobre los nudillos, con corbata y corona de hojas
+    const b = new B(), F = '#4b4763', L = '#625d80', SK = '#8d7f8a', HN = '#6f6270', P2 = '#c9c6da', H = [0.07, 1.5];
+    for (const s of [-1, 1]) {
+      const leg = [s * 0.7, 0.62], arm = [-s * 0.7, 1.5]; b.sph(0.33, F, s * 0.36, 0.52, -0.3, { limb: leg, seg: 13, sy: 1.15 }); b.sph(0.25, HN, s * 0.4, 0.15, -0.12, { sy: 0.6, sz: 1.45, limb: leg, seg: 11 });
+      b.sph(0.42, F, s * 0.72, 1.5, 0.06, { seg: 14 }); b.cap(0.27, 0.42, F, s * 0.96, 1.08, 0.2, { limb: arm, rz: s * 0.22, seg: 12 }); b.cap(0.29, 0.24, L, s * 1.03, 0.6, 0.32, { limb: arm, seg: 12, rx: -0.15 }); b.cyl(0.29, 0.29, 0.13, '#ffffff', s * 1.03, 0.4, 0.34, { limb: arm, seg: 14 }); b.sph(0.045, '#ffcf1f', s * 1.24, 0.4, 0.48, { limb: arm, seg: 6, glow: 0.5, line: false }); b.sph(0.3, HN, s * 1.03, 0.2, 0.38, { limb: arm, seg: 12, sy: 0.72 }); for (let i = 0; i < 3; i++) b.sph(0.1, HN, s * 1.03 + (i - 1) * 0.17, 0.12, 0.62, { limb: arm, seg: 7, line: false });
+      b.sph(0.11, SK, s * 0.4, 1.78, 0.42, { seg: 8, limb: H, sx: 0.6 });
+    }
+    b.lat([[0, 0], [0.66, 0], [0.8, 0.22], [1, 0.62], [0.96, 0.86], [0.55, 1.04], [0, 1.08]], F, 0, 0.42, -0.04, { sx: 0.82, sy: 1.22, sz: 0.62, seg: 20, rx: 0.22 }); b.sph(0.62, P2, 0, 1.22, -0.32, { sx: 0.95, sy: 0.95, sz: 0.62, seg: 14, line: false });   // lomo plateado
+    b.sph(0.52, SK, 0, 1.12, 0.32, { sx: 1.05, sy: 0.86, sz: 0.62, seg: 14 }); for (const s of [-1, 1]) b.sph(0.27, '#9d8f99', s * 0.24, 1.2, 0.5, { seg: 11, sz: 0.62, sy: 0.85, line: false });
+    b.box(0.2, 0.15, 0.12, '#ff3b30', 0, 1.44, 0.68, { c: 0.05 }); b.lat([[0, 0], [0.5, 0.12], [1, 0.78], [0.6, 1], [0, 1]], '#ff3b30', 0, 0.78, 0.71, { sx: 0.17, sy: 0.62, sz: 0.06, seg: 10 }); for (const y of [0.95, 1.12]) b.box(0.24, 0.05, 0.05, '#ffd21f', 0, y, 0.765, { rz: 0.5, c: 0.01, line: false });
+    b.sph(0.43, F, 0, 1.86, 0.36, { seg: 17, limb: H, sy: 1.08 }); b.sph(0.26, L, 0, 2.18, 0.24, { seg: 12, limb: H, sy: 1.05, line: false }); b.sph(0.32, SK, 0, 1.9, 0.54, { seg: 14, limb: H, sx: 1.08, sy: 0.8, sz: 0.7, line: false }); b.sph(0.32, SK, 0, 1.68, 0.6, { seg: 14, limb: H, sx: 1.12, sy: 0.76, sz: 0.86 });
+    b.box(0.7, 0.13, 0.2, F, 0, 2.05, 0.7, { c: 0.06, limb: H }); for (const s of [-1, 1]) { b.sph(0.05, '#2a1a1f', s * 0.08, 1.8, 0.86, { limb: H, seg: 7, sx: 1.3, line: false }); b.cone(0.055, 0.13, '#ffffff', s * 0.17, 1.625, 0.855, { limb: H, seg: 6, line: false }); } b.box(0.48, 0.075, 0.06, '#2a1a1f', 0, 1.575, 0.845, { limb: H, c: 0.02, line: false }); b.box(0.12, 0.08, 0.05, '#ffcf1f', 0.05, 1.575, 0.875, { limb: H, c: 0.01, glow: 0.5, line: false });
+    eyes(b, { hy: 1.86, hr: 0.43, z: 0.4, x: 0.36, y: 0.14, s: 0.22, limb: H, brow: F, mood: 1.2, white: '#ffe9a0' });
+    for (let i = 0; i < 9; i++) { const a = i / 9 * PI * 2; b.sph(0.13, ['#3fb868', '#2f9e57', '#56c96f'][i % 3], Math.sin(a) * 0.35, 2.17 + Math.cos(a) * 0.03, 0.26 + Math.cos(a) * 0.33, { limb: H, seg: 7, sy: 1.5, sz: 0.5, ry: a, rx: 0.2, line: false }); } for (const s of [-1, 0, 1]) b.sph(0.085, s ? '#ff5a8a' : '#ffcf1f', s * 0.2, 2.22, 0.6 - Math.abs(s) * 0.06, { limb: H, seg: 7, line: false }); b.cone(0.09, 0.32, '#ffcf1f', 0, 2.42, 0.4, { limb: H, seg: 6, line: false, glow: 0.3 });
     return b.build();
   },
 };

@@ -1,6 +1,8 @@
 // Arranque, cámara, entrada y calidad adaptativa.
 import * as T from '../lib/three.module.min.js';
 import { World } from './world.js';
+import { Town } from './town.js';
+import { CITY } from './lands.js';
 import { FX } from './fx.js';
 import { Game } from './game.js';
 import { UI } from './ui.js';
@@ -36,28 +38,41 @@ async function boot() {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(42, 1, 1, 260), hemi = new T.HemisphereLight(), sun = new T.DirectionalLight();
   sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.normalBias = 0.05; sun.shadow.bias = -0.0006; scene.add(hemi, sun, sun.target);
-  const world = new World(scene), fx = new FX(scene);
+  const world = new World(scene), town = new Town(scene), fx = new FX(scene);
   const save = new Save(() => { ui.sound(); if (mode === 'menu') { ui.menu(); loadZone(save.d.sel); show(); } }), ui = new UI(save), game = new Game({ scene, fx, world, ui, save });
   let mode = 'menu', cur = -1, sunDir = new T.Vector3(-9, 17, 9), W = 1, Hh = 1;
 
-  function loadZone(z) { if (cur === z) return; cur = z; const th = world.build(z); hemi.color.set(th.hemi[0]); hemi.groundColor.set(th.hemi[1]); hemi.intensity = th.hemi[2]; sun.color.set(th.sun[0]); sun.intensity = th.sun[1]; sunDir.set(...th.sun[2]); document.querySelector('meta[name=theme-color]').content = th.sky; document.body.style.background = th.sky; }
+  // Luz de un escenario. k: cuánto se acerca a ella (1, de golpe), para que en la ciudad cambie andando
+  const C = new T.Color(), V = new T.Vector3(); let skyC = '';
+  function light(th, k = 1, sky = th.sky) { hemi.color.lerp(C.set(th.hemi[0]), k); hemi.groundColor.lerp(C.set(th.hemi[1]), k); hemi.intensity = lerp(hemi.intensity, th.hemi[2], k); sun.color.lerp(C.set(th.sun[0]), k); sun.intensity = lerp(sun.intensity, th.sun[1], k); sunDir.lerp(V.set(...th.sun[2]), k); if (sky !== skyC) { skyC = sky; document.querySelector('meta[name=theme-color]').content = sky; document.body.style.background = sky; } }
+  town.light = light;
+  function loadZone(z) { if (z === CITY) return loadCity(); if (cur === z) return; cur = z; town.close(); game.world = world; light(world.build(z)); }
+  // drop: en esa zona cae una torre recién ganada: 'first', y se abre el solar siguiente; 'swap', cambia a la que había
+  function loadCity(at = home(), drop = '') { const d = save.d.city; if (cur === CITY) { town.fight(-1); town.sync(at, drop); town.goal = null; } else { cur = CITY; world.drop(); game.world = town; town.arena = -1; town.open(d, at, drop); } }
+  const home = () => { const c = save.d.city; return c.built ? c.z.length : c.z.length - 1; };   // la última zona: donde está lo que falta por hacer
   const SHOW = [['cafe', 2], ['gym', 1], ['bank', 1], ['casino', 2]];
-  function show() { const d = save.d; game.zone = d.sel; game.showcase([...SHOW, ...d.biz.slice(-3).map(k => [k, 1])]); game.face = 0.5; }
-  function go(z) { audio.init(); ui.screen('game'); ui.shownCash = ui.latAt = 0; if (save.d.runs < 2) ui.hint(); audio.music(1, !game.inf); mode = 'game'; snap = true; hudH = 0; count('juega'); }
+  function show() { const d = save.d; game.zone = d.sel; let at; if (d.sel === CITY) { const [x, z] = town.at(home()); at = [x, z + 3]; } game.showcase([...SHOW, ...d.biz.slice(-3).map(k => [k, 1])], at); game.face = 0.5; }
+  function go() { audio.init(); ui.screen('game'); ui.shownCash = ui.latAt = 0; if (save.d.runs < 2) ui.hint(); audio.music(1, !game.inf); mode = 'game'; snap = true; hudH = 0; count('juega'); }
   const app = {
-    play(z) { z = Math.min(z, save.d.zone); save.d.sel = z; loadZone(z); game.start(z); ui.boss(false); go(z); },
+    play(z) { z = Math.min(z, save.d.zone); save.d.sel = z; if (z === CITY) return app.city(); loadZone(z); game.start(z); ui.boss(false); go(z); },
+    // Tu ciudad en calma. fresh: vienes de ganar esa zona, así que tu torre cae y se queda
+    city(at = home()) {
+      const c = save.d.city, f = c.fresh, drop = f ? f.first ? 'first' : 'swap' : ''; if (f) at = f.i; delete c.fresh; save.write(); loadCity(at, drop); const [x, z] = town.at(at); audio.init(); ui.screen('city'); game.walk([x, z + (at === c.z.length ? 9 : 4)], at, !!drop); audio.music(0); mode = 'game'; snap = true; hudH = 0; count('ciudad');
+    },
+    // Batalla en la zona i, sin cortes: todo se desplaza para que esa plaza sea el centro. Si ya es tuya, es la revancha
+    fight(i = save.d.city.z.length) { const [x, z] = town.at(i), live = game.state === 'calm', px = game.x - x, pz = game.z - z; if (cur !== CITY) loadCity(i); if (pid !== null) up(); town.fight(i); game.start(0, null, i); ui.boss(false); go(); if (live) { game.x = px; game.z = pz; lx -= x; lz -= z; snap = false; } count('zona'); },
     // Siempre en el mismo barrio y con lo mismo para todos: así los metros se pueden comparar
     inf() { loadZone(0); game.start(0, { reto, best: save.d.inf }); ui.boss(false); ui.goal(); go(0); count('infinita'); },
     thumbs() { const r = thumbs(renderer); quality(); return r; },
     poster(p, m) { return poster(shot(p), m, document.querySelector('header .logo')); },
     menu(open = false) { mode = 'menu'; game.input.m = 0; turn = turnV = 0; ui.open = open; loadZone(save.d.sel); show(); ui.menu(); ui.screen('menu'); audio.music(0); snap = true; },
-    zone(z) { loadZone(z); show(); audio.music(0); },
-    refresh(type, k) { if (type === 'car' || type === 'use' || type === 'biz') show(); game.applyUpgrades(); fx.burst(0, 4, 3, 24, ['#ffd21f', '#ff3b30', '#ffffff'], 7, 0.24); },
+    zone(z) { loadZone(z); show(); audio.music(0); snap = true; },
+    refresh(type, k) { if (type === 'car' || type === 'use' || type === 'biz') show(); game.applyUpgrades(); fx.burst(game.x, 4, game.z, 24, ['#ffd21f', '#ff3b30', '#ffffff'], 7, 0.24); },
   };
 
   // Foto para compartir: la torre tal y como estaba en su mejor momento, sola en la plaza
   function shot(p) {
-    const keep = [world.group, game.player, hemi, sun, sun.target], off = scene.children.filter(o => o.visible && !keep.includes(o)), g = new T.Group(), c = new T.PerspectiveCamera(30, PHOTO.w / PHOTO.h, 1, 260), tan = Math.tan(c.fov * Math.PI / 360), car = game.car.root, was = [game.player.position.clone(), game.player.rotation.clone(), game.car.tray.rotation.y, scene.fog.near, scene.fog.far, car.rotation.x];
+    const keep = [game.world.group, game.player, hemi, sun, sun.target], off = scene.children.filter(o => o.visible && !keep.includes(o)), g = new T.Group(), c = new T.PerspectiveCamera(30, PHOTO.w / PHOTO.h, 1, 260), tan = Math.tan(c.fov * Math.PI / 360), car = game.car.root, was = [game.player.position.clone(), game.player.rotation.clone(), game.car.tray.rotation.y, scene.fog.near, scene.fog.far, car.rotation.x];
     p.f.forEach((f, i) => { const m = mesh(floorGeo(f.k, f.lvl)); if (i === p.f.length - 1) { const r = mesh(roofGeo(f.k), true, m.material); r.position.y = 0.95; m.add(r); } m.position.copy(f.p); m.quaternion.copy(f.q); g.add(m); }); scene.add(g); off.forEach(o => { o.visible = false; });
     car.rotation.x = 0; game.player.position.set(p.x, 0, p.z); game.player.rotation.set(0, p.face, 0); game.car.tray.rotation.y = p.tray;
     // encuadre: la torre entera entre los metros y el pie, algo a la derecha
@@ -82,7 +97,7 @@ async function boot() {
   /* ---- Entrada: joystick flotante o teclado ---- */
   const stick = $('stick'), knob = stick.firstElementChild, touch = $('touch'), keys = new Set(); let pid = null, bx = 0, by = 0, kb = [0, 0, 0]; const RAD = 40;
   const move = (x, y) => { let dx = x - bx, dy = y - by, d = Math.hypot(dx, dy); if (d > RAD) { bx += dx * (1 - RAD / d); by += dy * (1 - RAD / d); dx *= RAD / d; dy *= RAD / d; d = RAD; } stick.style.left = bx + 'px'; stick.style.top = by + 'px'; knob.style.transform = `translate(${dx}px,${dy}px)`; const m = d < 5 ? 0 : (d - 5) / (RAD - 5); game.input = { x: d ? dx / d : 0, z: d ? dy / d : 0, m: Math.min(1, m * 1.08) }; };
-  touch.addEventListener('pointerdown', e => { grab(e); if (mode === 'game' && game.state === 'won') game.party.skip(); if (mode !== 'game' || pid !== null || game.state !== 'play') return; e.preventDefault(); audio.init(); pid = e.pointerId; try { touch.setPointerCapture(pid); } catch { /* puntero ya liberado */ } bx = e.clientX; by = e.clientY; stick.hidden = false; move(bx, by); });
+  touch.addEventListener('pointerdown', e => { grab(e); if (mode === 'game' && game.state === 'won') game.party.skip(); if (mode !== 'game' || pid !== null || (game.state !== 'play' && game.state !== 'calm')) return; e.preventDefault(); audio.init(); pid = e.pointerId; try { touch.setPointerCapture(pid); } catch { /* puntero ya liberado */ } bx = e.clientX; by = e.clientY; stick.hidden = false; move(bx, by); });
   touch.addEventListener('pointermove', e => { pull(e); if (e.pointerId === pid) move(e.clientX, e.clientY); });
   const up = e => { if (e && e.pointerId !== pid) return; pid = null; stick.hidden = true; game.input = { x: game.input.x, z: game.input.z, m: 0 }; };
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) touch.addEventListener(t, e => { drop(e); up(e); });
@@ -98,20 +113,20 @@ async function boot() {
   function keyboard(dt) { if (pid !== null) return; const x = keys.has('r') - keys.has('l'), z = keys.has('d') - keys.has('u'), n = Math.hypot(x, z); if (n) { kb = [x / n, z / n, Math.min(1, kb[2] + dt * 9)]; } else kb[2] = Math.max(0, kb[2] - dt * 12); if (n || kb[2] > 0 || game.input.k) game.input = { x: kb[0], z: kb[1], m: kb[2], k: true }; }
 
   /* ---- Pausa automática al salir de la app ---- */
-  let paused = false; document.addEventListener('visibilitychange', () => { audio.pause(document.hidden); if (document.hidden && mode === 'game' && (game.state === 'play' || game.state === 'won')) { paused = true; $('pause').hidden = false; if (pid !== null) up(); } }); $('pause').onclick = () => { paused = false; $('pause').hidden = true; audio.init(); };
+  let paused = false; document.addEventListener('visibilitychange', () => { audio.pause(document.hidden); if (document.hidden && mode === 'game' && (game.state === 'play' || game.state === 'won' || game.state === 'calm')) { paused = true; $('pause').hidden = false; if (pid !== null) up(); } }); $('pause').onclick = () => { paused = false; $('pause').hidden = true; audio.init(); };
 
   /* ---- Cámara ---- */
   const cp = new T.Vector3(), look = new T.Vector3(); let D = 30, th = 0.87, aim = 0.1, yaw = 0, lx = 0, lz = 0, snap = true, shT = 0, frameM = null, hudH = 0;
   const WIDE = 13.8;   // metros de plaza que se ven a lo ancho con el móvil en vertical
   function camera(dt) {
-    const asp = W / Hh, tan = Math.tan(cam.fov * Math.PI / 360), menu = mode === 'menu' || game.state === 'idle', won = game.state === 'won' && !menu; let H = game.car.top + (game.fallen || game.n + game.incoming.length) * 0.95 + 1.2, tD, tT, a, b;
-    const land = asp > 1 && Hh <= 500; let ox = 0;
+    const asp = W / Hh, tan = Math.tan(cam.fov * Math.PI / 360), menu = mode === 'menu' || game.state === 'idle', won = game.state === 'won' && !menu, calm = game.state === 'calm' && !menu, wide = WIDE + (calm ? 3.4 : 0); let H = game.car.top + (game.fallen || game.n + game.incoming.length) * 0.95 + 1.2, tD, tT, a, b;
+    if (calm && game.stroll.peek?.t > 0) H = Math.max(H, game.stroll.peek.h + 1); const land = asp > 1 && Hh <= 500; let ox = 0;
     if (menu) { // la torre se encuadra en el hueco que dejan el título y el panel
       tT = 0.42; if (asp > 1 && !land) { a = b = 0.7; if (innerWidth >= 900) ox = 0.3; } else { { const p = $('menu').querySelector('.panel').getBoundingClientRect(), t = document.querySelector('header').getBoundingClientRect().bottom, gap = p.top - 34 - t; if (land) frameM = [t, Hh - 14, p.width / W]; else if (gap > 110) frameM = [t, p.top - 34, 0]; else frameM ||= [Hh * 0.13, Hh * 0.6, 0]; } a = 2 * frameM[1] / Hh - 1; b = 1 - 2 * frameM[0] / Hh; ox = frameM[2]; }
       tD = Math.max(11, H / (tan * (a / (Math.cos(tT) - a * tan * Math.sin(tT)) + b / (Math.cos(tT) + b * tan * Math.sin(tT))))); }
     else if (won) { H += 1.9; tT = 0.4; const end = !$('end').hidden; if (end && (asp < 1 || land)) H -= 1.7; a = end ? 1.15 : 0.52; b = end ? (asp < 1 || land ? 1 - 44 / Hh : 0.8) : 0.56; tD = Math.max(15, H / (tan * (a / (Math.cos(tT) - a * tan * Math.sin(tT)) + b / (Math.cos(tT) + b * tan * Math.sin(tT))))); }
-    else { const k = clamp((H - 5) / 9, 0, 1), por = asp < 1; tT = lerp(0.9, 0.72, clamp((H - 6) / 16, 0, 1)); a = lerp(0.1, por ? 0.5 : 0.46, k); if (por && !hudH) hudH = $('hud').offsetHeight; b = por ? 1 - 2 * (hudH + 50) / Hh : Hh < 700 ? 0.56 : 0.64; const fit = H / (tan * (a / (Math.cos(tT) - a * tan * Math.sin(tT)) + b / (Math.cos(tT) + b * tan * Math.sin(tT)))); tD = Math.max(por ? Math.max(27.5, WIDE / (asp * 2 * tan)) : land ? 22 : 25, fit); if (game.boss) tD = Math.max(tD, por ? (WIDE + 2) / (asp * 2 * tan) : land ? 25 : 28); }
-    const f = snap ? 1 : 1 - Math.exp(-2.6 * dt); D += (tD - D) * f; th += (tT - th) * f; aim += (a - aim) * f; yaw += ((won ? Math.sin(game.endT * 0.8) * 0.6 : 0) - yaw) * f; const tx = game.x + (menu ? 0 : clamp(game.vx * 0.22, -1.6, 1.6)), tz = game.z + (menu ? 0 : clamp(game.vz * 0.22, -1.6, 1.6)), g = snap ? 1 : 1 - Math.exp(-7 * dt); lx += (tx - lx) * g; lz += (tz - lz) * g; snap = false;
+    else { const k = clamp((H - 5) / 9, 0, 1), por = asp < 1; tT = lerp(0.9, 0.72, clamp((H - 6) / 16, 0, 1)); a = lerp(0.1, por ? 0.5 : 0.46, k); if (por && !hudH) hudH = $('hud').offsetHeight; b = por ? 1 - 2 * (hudH + 50) / Hh : Hh < 700 ? 0.56 : 0.64; const fit = H / (tan * (a / (Math.cos(tT) - a * tan * Math.sin(tT)) + b / (Math.cos(tT) + b * tan * Math.sin(tT)))); tD = Math.max(por ? Math.max(27.5, wide / (asp * 2 * tan)) : (land ? 22 : 25) + (calm ? 5 : 0), fit); if (game.boss) tD = Math.max(tD, por ? (WIDE + 2) / (asp * 2 * tan) : land ? 25 : 28); }
+    const f = snap ? 1 : 1 - Math.exp(-2.6 * dt); D += (tD - D) * f; th += (tT - th) * f; aim += (a - aim) * f; yaw += ((won ? Math.sin(game.endT * 0.8) * 0.6 : 0) - yaw) * f; const tx0 = game.x + (menu ? 0 : clamp(game.vx * 0.22, -1.6, 1.6)), tz0 = game.z + (menu ? 0 : clamp(game.vz * 0.22, -1.6, 1.6)), pk = calm && game.stroll.peek, pq = pk ? pk.k * pk.k * (3 - 2 * pk.k) : 0, tx = pk ? lerp(tx0, pk.x, pq) : tx0, tz = pk ? lerp(tz0, pk.z, pq) : tz0, g = snap ? 1 : 1 - Math.exp(-7 * dt); lx += (tx - lx) * g; lz += (tz - lz) * g; snap = false;
     const d = D * (1 - 0.16 * game.zoom), y = aim * d * tan / (Math.cos(th) - aim * tan * Math.sin(th)), s = game.shake * game.shake * 1.6; shT += dt * 60;
     look.set(lx + Math.sin(shT * 1.3) * s, y + Math.sin(shT * 1.7) * s, lz); look.x += ox * d * tan * asp; cp.set(look.x + Math.sin(yaw) * Math.cos(th) * d, look.y + Math.sin(th) * d, look.z + Math.cos(yaw) * Math.cos(th) * d); cam.position.copy(cp); cam.lookAt(look);
     fx.num.k.value = clamp(d / 30, 0.5, 2.2); scene.fog.near = d + 16; scene.fog.far = d + 92; game.arrow.scale.setScalar(clamp(d / 30, 1, 1.7)); game.labelK = clamp(d / 30, 1, 1.45);
@@ -126,12 +141,12 @@ async function boot() {
 
   /* ---- Bucle ---- */
   let prev = 0, spinM = 0;
-  function frame(now) { requestAnimationFrame(frame); const dt = Math.min((now - prev) / 1000 || 0.016, 0.1); prev = now; if (paused || document.hidden) return; if (mode === 'game') keyboard(dt); else { game.input = { x: 0, z: 0, m: 0 }; spin(dt); } game.update(dt); world.update(dt, game); camera(dt); renderer.render(scene, cam); if (mode === 'game') watch(dt); }
+  function frame(now) { requestAnimationFrame(frame); const dt = Math.min((now - prev) / 1000 || 0.016, 0.1); prev = now; if (paused || document.hidden) return; if (mode === 'game') keyboard(dt); else { game.input = { x: 0, z: 0, m: 0 }; spin(dt); } game.update(dt); game.world.update(dt, game); camera(dt); renderer.render(scene, cam); if (mode === 'game') watch(dt); }
 
-  shared.uGlow.value = 0.5; size(); ui.bind(app); if (reto) { app.inf(); game.wait = true; } else if (!save.d.runs) { app.play(0); game.wait = true; } else app.menu();   // quien llega por primera vez, o por un reto, empieza jugando
+  shared.uGlow.value = 0.5; size(); game.onFight = i => app.fight(i); ui.bind(app); if (reto) { app.inf(); game.wait = true; } else if (!save.d.runs) { app.play(0); game.wait = true; } else app.menu();   // quien llega por primera vez, o por un reto, empieza jugando
   // Precalienta los materiales para que no haya tirones al aparecer cada enemigo
   for (const o of [game.pool, game.items]) for (const k in o) { o[k].visible = true; o[k].count = 1; } camera(0.016); renderer.compile(scene, cam); renderer.render(scene, cam);
   $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 380); requestAnimationFrame(t => { prev = t; frame(t); });
-  if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__dev = { cfg, game, world, app, save, ui, renderer, scene, cam, camera, pause: v => { paused = v; }, audio };
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__dev = { cfg, game, world, town, app, save, ui, renderer, scene, cam, camera, pause: v => { paused = v; }, audio };
 }
 boot().catch(e => { console.error(e); $('loadT').textContent = t('No se pudo iniciar el juego. Recarga la página para volver a intentarlo.'); });

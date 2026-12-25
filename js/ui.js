@@ -6,6 +6,7 @@ import { audio } from './audio.js';
 import { t, num } from './text.js';
 import { count } from './count.js';
 import { Sharer } from './share.js';
+import { CITY, LANDS, newCity, planted, replant, bank } from './lands.js';
 
 const $ = id => document.getElementById(id);
 const again = (el, cls) => { el.className = cls || ''; void el.offsetWidth; el.classList.add('on'); };
@@ -27,7 +28,7 @@ function sparks(el, n = 12, far = 1) {
 function rise(el, text, dy = -34, side = 0) { if (CALM.matches || !el) return; const s = fly('rise', el.getBoundingClientRect(), text); if (side) s.style.left = el.getBoundingClientRect().left + side + 'px'; anim(s, [{ transform: 'translate(-50%,-50%) scale(.5)', opacity: 0 }, { transform: `translate(-50%,calc(-50% + ${dy * 0.5}px)) scale(1.12)`, opacity: 1, offset: 0.25 }, { transform: `translate(-50%,calc(-50% + ${dy * 0.8}px))`, opacity: 1, offset: 0.7 }, { transform: `translate(-50%,calc(-50% + ${dy}px))`, opacity: 0 }], 850).onfinish = () => s.remove(); }
 
 // La frase de la derrota cuenta lo que ha pasado de verdad
-const epitaph = r => { const s = r.stats; return s.how === 'piedra' ? t('Por una piedra. Una piedra así de pequeña.') : s.how === 'jefe' ? (r.zone >= 8 ? t('Entre los dos se han quedado con el solar.') : t('{} se queda con el solar.', t(BOSSES[r.zone % 3]))) : s.max < 3 ? t('No dio tiempo ni a colgar el cartel.') : s.lost > 3 ? t('Se te cayeron {} pisos por el camino.', s.lost) : s.max > 9 ? t('{} pisos llegaste a llevar. Qué lástima.', s.max) : t('La torre, al suelo. Mañana se abre otra vez.'); };
+const epitaph = r => { const s = r.stats; return s.how === 'piedra' ? t('Por una piedra. Una piedra así de pequeña.') : s.how === 'jefe' ? (r.who?.length > 1 ? t('Entre los dos se han quedado con el solar.') : t('{} se queda con el solar.', t(BOSSES[r.who?.[0] ?? 0]))) : s.max < 3 ? t('No dio tiempo ni a colgar el cartel.') : s.lost > 3 ? t('Se te cayeron {} pisos por el camino.', s.lost) : s.max > 9 ? t('{} pisos llegaste a llevar. Qué lástima.', s.max) : t('La torre, al suelo. Mañana se abre otra vez.'); };
 
 export class UI {
   constructor(save) { this.save = save; this.tab = 'up'; this.open = false; this.last = {}; this.shownCash = 0; this.sharer = new Sharer(); }
@@ -43,11 +44,12 @@ export class UI {
     $('shut').onclick = () => this.shut(); PHONE.addEventListener('change', () => this.menu());
     $('cards').onclick = e => { const b = e.target.closest('[data-buy]'); if (b) this.buy(b.dataset.buy, b.dataset.k, b); };
     document.addEventListener('click', e => { const b = e.target.closest?.('button'); if (b?.isConnected && !b.dataset.buy) boing(b); }); document.addEventListener('touchstart', () => {}, { passive: true });
-    $('again').onclick = () => { audio.play('tap'); this.skip(); count('repite'); this.wipe(() => this.wasInf ? app.inf() : app.play(this.nextZone)); }; $('toMenu').onclick = () => { audio.play('tap'); this.skip(); this.wipe(() => { this.tab = 'up'; app.menu(!this.wasInf); }); };
+    $('again').onclick = () => { audio.play('tap'); this.skip(); count('repite'); this.wipe(() => this.wasInf ? app.inf() : this.refight ? app.fight(this.refight) : this.nextZone === CITY ? app.city(this.nextAt) : app.play(this.nextZone)); }; $('toMenu').onclick = () => { audio.play('tap'); this.skip(); this.wipe(() => { this.tab = 'up'; app.menu(!this.wasInf); }); };
+    $('home').onclick = () => { audio.play('tap'); this.wipe(() => { app.menu(); }); };
     this.sound();
   }
   sound() { const d = this.save.d; audio.set(!d.mute, !d.quiet); $('swMus').setAttribute('aria-checked', !d.quiet); $('swSfx').setAttribute('aria-checked', !d.mute); }
-  screen(s) { clearTimeout(this.bt); if (s !== 'game') for (const i of ['banner', 'shout']) $(i).className = ''; $('vig').style.opacity = 0; this.vig = 0; $('menu').hidden = s !== 'menu'; $('hud').hidden = s !== 'game'; $('end').hidden = s !== 'end'; if (s !== 'game') { $('stick').hidden = true; $('hint').hidden = true; } }
+  screen(s) { clearTimeout(this.bt); if (s !== 'game' && s !== 'city') for (const i of ['banner', 'shout']) $(i).className = ''; $('vig').style.opacity = 0; this.vig = 0; $('menu').hidden = s !== 'menu'; $('hud').hidden = s !== 'game' && s !== 'city'; $('hud').classList.toggle('calm', s === 'city'); $('home').hidden = s !== 'city'; $('end').hidden = s !== 'end'; if (s !== 'game') { $('stick').hidden = true; $('hint').hidden = true; } }
   pickZone(k) { const d = this.save.d, z = d.sel + k; if (z < 0 || z > d.zone) return; d.sel = z; this.save.write(); audio.play('tap'); this.menu(); this.app.zone(z); anim($('zName').parentNode, [{ transform: `translateX(${k * 34}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: SPRING }); }
 
   // Persiana de la tienda: baja, cambia la escena por detrás y vuelve a subir
@@ -65,7 +67,7 @@ export class UI {
   has(k) { return !FLOORS[k].unlock || this.save.d.biz.includes(k); }
   afford(tab) { const d = this.save.d, cost = tab === 'up' ? this.ups() : tab === 'biz' ? this.bizs() : Object.keys(CARRIERS).filter(k => !d.owned.includes(k)).map(k => CARRIERS[k].cost); return cost.some(c => c <= d.capital); }
   menu() {
-    const d = this.save.d, z = d.sel, open = this.open || !PHONE.matches, seen = !$('menu').hidden, panel = $('menu').querySelector('.panel'), y0 = panel.getBoundingClientRect().top, was = $('menu').classList.contains('open'), fresh = seen && open && (!was || this.shownTab !== this.tab); cancelAnimationFrame(this.rolling); $('menu').classList.toggle('open', open); $('capital').textContent = money(d.capital); $('zName').textContent = placeName(z); $('zBest').textContent = `${t('Nivel {}', z + 1)} · ${d.best[z] ? t('Récord {}', money(d.best[z])) : placeLight(z) || t(news(z))}`; $('infBest').textContent = d.inf ? t('Récord {} m', d.inf) : t('Sin tope de pisos'); $('zPrev').disabled = z === 0; $('zNext').disabled = z >= d.zone;
+    const d = this.save.d, z = d.sel, open = this.open || !PHONE.matches, seen = !$('menu').hidden, panel = $('menu').querySelector('.panel'), y0 = panel.getBoundingClientRect().top, was = $('menu').classList.contains('open'), fresh = seen && open && (!was || this.shownTab !== this.tab); cancelAnimationFrame(this.rolling); $('menu').classList.toggle('open', open); $('capital').textContent = money(d.capital); $('zName').textContent = z === CITY ? t('Tu ciudad') : placeName(z); $('play').textContent = t(z === CITY ? 'Entrar' : 'Jugar'); $('zBest').textContent = z === CITY ? this.cityLine() : `${t('Nivel {}', z + 1)} · ${d.best[z] ? t('Récord {}', money(d.best[z])) : placeLight(z) || t(news(z))}`; $('infBest').textContent = d.inf ? t('Récord {} m', d.inf) : t('Sin tope de pisos'); $('zPrev').disabled = z === 0; $('zNext').disabled = z >= d.zone;
     for (const b of $('tabs').children) { const on = open && b.dataset.t === this.tab; b.classList.toggle('on', on); b.setAttribute('aria-expanded', on); b.classList.toggle('dot', !on && this.afford(b.dataset.t)); }
     const btn = (type, k, cost, label = '') => `<button class="buy${cost > d.capital ? ' no' : ''}${label === 'Abrir' ? ' new' : ''}" data-buy="${type}" data-k="${k}">${label && `<small>${t(label)}</small>`}${money(cost)}</button>`, tag = s => `<span class="buy eq">${t(s)}</span>`;
     const row = (k, icon, name, lvl, text, action, cls = '') => `<div class="card ${cls}" data-card="${k}">${icon}<div><b>${name}${lvl ? ` <i>${lvl}</i>` : ''}</b><p>${text}</p></div>${action}</div>`; let h = '';
@@ -78,6 +80,7 @@ export class UI {
     if (seen && was !== open) { const dy = y0 - panel.getBoundingClientRect().top; if (dy) anim(panel, [{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.2,1.15,.35,1)' }); }
     if (fresh) { [...box.children].slice(0, 9).forEach((c, i) => anim(c, [{ transform: 'translateY(22px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, delay: 40 + i * 32, easing: SPRING, fill: 'backwards' })); pop($('tabs').querySelector('.on svg'), 1.45, -14); }
   }
+  cityLine() { const c = this.save.d.city, m = c.z.reduce((a, z) => a + Math.floor(bank(z)), 0); return m > 99 ? t('{} sin recoger', money(m)) : c.z.length < 2 ? t('Una plaza y un solar en venta') : t('{} de {} zonas', c.z.length, LANDS.length); }
   buy(type, k, btn) {
     const d = this.save.d, cost = { up: () => upCost(k, d.lvl[k] || 0), mast: () => masterCost(k, d.mast[k] || 0), biz: () => FLOORS[k].unlock, car: () => CARRIERS[k].cost, use: () => 0 }[type]();
     if (cost > d.capital) { audio.play('deny'); shake(btn); shake($('capital')); anim($('capital'), [{ color: '#c4160d' }, { color: '#c4160d', offset: 0.6 }, {}], 600); return; } d.capital -= cost; d.spent += cost;
@@ -103,6 +106,8 @@ export class UI {
     if (this.hintOn && (g.t > 9 || g.n > 0)) { this.hintOn = false; $('hint').hidden = true; } else if (this.hintOn && hypot(g) > 2 && !this.h2) { this.h2 = true; $('hintT').textContent = t('Golpea y pisa el círculo para construir'); $('hint').classList.add('top'); }
     this.whipTip(g);
   }
+  // En la ciudad solo se ve tu capital, que sube y baja a la vista
+  cityHud(g) { const d = this.save.d; const c = d.capital; this.cityC = this.cityC === undefined || Math.abs(c - this.cityC) < 2 ? c : this.cityC + (c - this.cityC) * 0.22; const v = Math.round(this.cityC); if (this.set('cash', money(v)) && v > this.shownCash) { const e = $('cash'); e.classList.add('up'); clearTimeout(this.ct); this.ct = setTimeout(() => e.classList.remove('up'), 90); } this.shownCash = v; }
   // Aviso del latigazo: sale siempre que llevas más de media vuelta seguida (0,6; un cambio de sentido no llega). Hasta que das el primero, además, 14 s al tener dos pisos. El aro se llena con la carga
   whipTip(g) {
     const d = this.save.d; if (g.stats.whips && !d.whip) { d.whip = true; this.save.write(); }
@@ -132,9 +137,13 @@ export class UI {
   }
   results(r) {
     this.wasInf = false; $('end').classList.remove('inf'); $('toMenu').textContent = t('Mejoras'); count('termina');
-    const d = this.save.d, gain = Math.round(r.value * r.keep), rec = r.win && gain > (d.best[r.zone] || 0);
-    d.capital += gain; d.earned += gain; d.runs++; if (rec) d.best[r.zone] = gain; if (r.win && r.zone === d.zone) d.zone++; this.nextZone = r.win ? r.zone + 1 : r.zone; if (r.win) d.sel = Math.min(d.zone, r.zone + 1); this.save.write();
-    $('eTitle').textContent = r.win ? t('¡Nivel {} superado!', r.zone + 1) : t('En bancarrota'); $('eValT').textContent = t(r.win ? 'Valor de tu torre' : 'Valor al caer'); $('eNext').hidden = !r.win; $('eNext').textContent = t('Nivel {}: {}', r.zone + 2, `${placeName(r.zone + 1)}. ${placeLight(r.zone + 1) || t(news(r.zone + 1))}`); $('eKeepRow').hidden = r.win; $('eRec').hidden = true; $('again').textContent = t(r.win ? 'Siguiente nivel' : 'Otra más');
+    const d = this.save.d, gain = Math.round(r.value * r.keep), rec = r.win && !r.land && gain > (d.best[r.zone] || 0), T10 = r.win && r.zone === CITY - 1 && !r.land, name = r.land ? t(LANDS[r.land].th.name) : '';
+    d.capital += gain; d.earned += gain; d.runs++; if (rec) d.best[r.zone] = gain; this.refight = r.win ? 0 : r.land; const old = r.land && r.land < d.city.z.length; let better = false; this.nextAt = r.land || undefined;
+    // la torre con la que ganas una zona se queda plantada allí; la del nivel 10, en tu plaza de siempre
+    if (r.land) { if (r.win) { const c = d.city; if (old) { if (better = replant(c.z[r.land], r.floors, r.value)) c.fresh = { i: r.land }; } else { c.z.push(planted(r.floors, r.value)); c.built = false; c.paid = 0; c.fresh = { i: r.land, first: true }; count('zona' + r.land); } } d.sel = this.nextZone = CITY; }
+    else { if (T10 && !d.city) { d.city = newCity(planted(r.floors, r.value)); d.city.fresh = { i: 0, first: true }; } if (r.win && r.zone === d.zone) d.zone++; this.nextZone = r.win ? r.zone + 1 : r.zone; if (r.win) d.sel = Math.min(d.zone, r.zone + 1); } this.save.write();
+    $('eTitle').textContent = r.land ? r.win ? old ? t('¡Revancha ganada!') : t('¡{} es tuya!', name) : t('En bancarrota') : r.win ? t('¡Nivel {} superado!', r.zone + 1) : t('En bancarrota'); $('eValT').textContent = t(r.win ? 'Valor de tu torre' : 'Valor al caer'); $('eNext').hidden = !r.win && !r.land;
+    $('eNext').textContent = r.land ? old ? better ? t('Esta torre es mejor: se queda en {}', name) : r.win ? t('En {} sigue tu mejor torre', name) : t('{} sigue siendo tuya', name) : r.win ? t('Tu torre se queda allí y te da dinero') : t('{} sigue levantada: el jefe te espera', name) : T10 ? t('Se abre la valla: ahora el mapa es tuyo') : t('Nivel {}: {}', r.zone + 2, `${placeName(r.zone + 1)}. ${placeLight(r.zone + 1) || t(news(r.zone + 1))}`); $('eKeepRow').hidden = r.win; $('eRec').hidden = true; $('again').textContent = t(r.win ? (r.land || T10 ? 'Ver mi ciudad' : 'Siguiente nivel') : 'Otra más');
     $('eStats').innerHTML = [['Pisos', r.stats.max], ['Perdidos', r.stats.lost], ['Salvados', r.stats.saved], ['Derribados', r.stats.kills]].map(([a, b]) => `<li><b>${b}</b>${t(a)}</li>`).join('');
     const st = $('eStack'); st.className = r.floors.length > 12 ? 'many' : ''; st.innerHTML = r.floors.length ? '' : `<p>${r.win ? t('Sin torre, pero con lo puesto. También vale.') : epitaph(r)}</p>`; $('eGain').textContent = '+$0'; $('eVal').textContent = '$0'; this.screen('end');
     clearInterval(this.iv); const t0 = performance.now(); let shown = 0; this.fin = () => { clearInterval(this.iv); $('eVal').textContent = money(r.value); $('eGain').textContent = '+' + money(gain); $('eRec').hidden = !rec; this.fin = null; if (!$('end').hidden) { pop($('eGain'), 1.22); if (rec) { pop($('eRec'), 1.35, -6); sparks($('eGain'), 20, 1.7); } } };

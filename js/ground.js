@@ -28,6 +28,9 @@ const OUT = {
     for (let i = 0; i < 420; i++) { x.fillStyle = `rgba(255,255,255,${0.3 + r() * 0.7})`; x.beginPath(); x.arc((r() - 0.5) * SIZE, (r() - 0.5) * SIZE, 0.04 + r() * r() * 0.13, 0, 7); x.fill(); } const rim = (d, c, k) => { x.fillStyle = c; x.beginPath(); for (let i = 0; i < 140; i++) { const a = i / 140 * TAU; x.lineTo(Math.cos(a) * (d + Math.sin(a * 9) * k + Math.sin(a * 23 + 1) * k), Math.sin(a) * (d + Math.sin(a * 9) * k + Math.sin(a * 23 + 1) * k)); } x.fill(); }; rim(36.4, '#4d5273', 0.45); rim(35.4, h.th.out, 0.45); for (let i = 0; i < 26; i++) { const a = r() * TAU, d = 32.6 + r() * 1.8; crater(h, Math.cos(a) * d, Math.sin(a) * d, 0.35 + r() * 0.7); } },
 };
 OUT.granito = OUT.disco = OUT.losa;
+// Solar sin construir: tierra pisada, rodadas y la plaza marcada con cal
+OUT.solar = h => { const { x, dk, lt, ring } = h; x.fillStyle = '#d3a56b'; x.fillRect(-60, -60, 120, 120); blots(h, 190, 0, 60, 3, [dk(0.06, '110,60,20'), lt(0.08), dk(0.08, '110,60,20')]); trail(h, 5, P => twin(x, P, 0.75, dk(0.15, '110,60,20'), 0.34)); ring(24.6, 0.3, lt(0.55)); x.setLineDash([1.6, 1.1]); ring(30, 0.3, lt(0.5)); ring(6.2, 0.26, lt(0.55)); x.setLineDash([]); };
+OUT.selva = h => { blots(h, 170, 30, 60, 3.4, ['rgba(30,90,50,.13)', h.lt(0.07), 'rgba(30,90,50,.1)', 'rgba(210,235,120,.12)']); };
 
 /* ---- Piso de la plaza (radio 23,4) ---- */
 const FLOOR = {
@@ -93,10 +96,20 @@ const FLOOR = {
     trail(h, 3, P => { twin(x, P, 0.6, dk(0.16, m), 0.34); x.setLineDash([0.16, 0.16]); twin(x, P, 0.6, dk(0.2, m), 0.34); x.setLineDash([]); }); trail(h, 6, P => steps(x, P, dk(0.26, m), 0.19, 0.11)); for (let i = 0; i < 180; i++) { const a = r() * TAU, d = 6 + r() * 17; x.fillStyle = i % 3 ? dk(0.24, m) : lt(0.3); x.beginPath(); x.arc(Math.cos(a) * d, Math.sin(a) * d, 0.05 + r() * 0.08, 0, 7); x.fill(); }
     for (let i = 0; i < 48; i++) { const a = i / 48 * TAU; wedge(x, 21.6, 23.4, a, a + TAU / 48 - 0.006, i % 4 ? '#6d7494' : '#5d6382'); if (i % 4 === 0) wedge(x, 22.2, 22.8, a + 0.03, a + TAU / 48 - 0.036, '#5ff2ff'); }
   },
+  // La Selva: losas viejas con musgo en las juntas, raíces y hojas caídas
+  selva(h) {
+    const { x, th, r, dk, lt, slab } = h, m = '30,70,40'; x.fillStyle = '#7fae5c'; x.fillRect(-24, -24, 48, 48); blots(h, 60, 0, 23, 2.4, [dk(0.08, m), lt(0.1)]); x.save(); x.rotate(PI / 4);
+    for (let i = -12; i < 12; i++) for (let j = -12; j < 12; j++) { const q = r(); if (q < 0.1) continue; const o = 0.07 + r() * 0.06; slab(i * 2 + o, j * 2 + o, 2 - o * 2, (i + j) & 1 ? th.tile : th.plaza, 0.86 + r() * 0.14); if (q < 0.3) { x.fillStyle = `rgba(92,171,82,${0.35 + r() * 0.35})`; x.beginPath(); x.ellipse(i * 2 + (r() < 0.5 ? 0.3 : 1.7), j * 2 + (r() < 0.5 ? 0.3 : 1.7), 0.35 + r() * 0.5, 0.25 + r() * 0.35, r() * 3, 0, 7); x.fill(); } if (q > 0.9) { x.strokeStyle = dk(0.2, m); x.lineWidth = 0.06; x.beginPath(); let X = i * 2 + 0.3 + r(), Y = j * 2 + 0.2; x.moveTo(X, Y); for (let k = 0; k < 3; k++) x.lineTo(X += r() * 0.8 - 0.3, Y += 0.5); x.stroke(); } if (q > 0.45 && q < 0.5) { x.strokeStyle = dk(0.17, m); x.lineWidth = 0.09; x.beginPath(); for (let k = 0; k < 24; k++) { const a = k * 0.5, d = 0.62 - k * 0.022; x.lineTo(i * 2 + 1 + Math.cos(a) * d, j * 2 + 1 + Math.sin(a) * d); } x.stroke(); } }
+    x.restore(); for (let i = 0; i < 90; i++) { const a = i / 90 * TAU, d = 23.4 + r() * 0.2; x.fillStyle = ['#5cab52', '#6fbf5e', '#4b9a4a'][i % 3]; x.beginPath(); x.arc(Math.cos(a) * d, Math.sin(a) * d, 0.5 + r() * 0.8, 0, 7); x.fill(); }
+    for (let i = 0; i < 120; i++) { const a = r() * TAU, d = 7 + r() * 15; x.save(); x.translate(Math.cos(a) * d, Math.sin(a) * d); x.rotate(r() * 6); x.fillStyle = ['#3f9a4f', '#d9b43c', '#7cc35a', '#e07b3a'][i % 4]; x.globalAlpha = 0.85; x.beginPath(); x.ellipse(0, 0, 0.2, 0.08, 0, 0, 7); x.fill(); x.restore(); } x.globalAlpha = 1;
+  },
 };
 
 /* ---- Rosetón del centro ---- */
 const ROSE = {
+  selva({ x, dk, lt, disc, ring }) { disc(6.6, dk(0.2, '30,70,40')); disc(6.35, '#c9563d'); for (let i = 0; i < 24; i++) { wedge(x, 5.5, 6.2, i / 24 * TAU, (i + 0.55) / 24 * TAU, i & 1 ? '#ffcf3d' : '#2f8f7a'); } disc(5.2, '#8f9a86'); ring(5.2, 0.14, dk(0.25)); ring(4.9, 0.08, lt(0.3));
+    for (const s of [-1, 1]) { x.fillStyle = '#7d8a78'; x.beginPath(); x.arc(s * 3.45, -0.5, 1.15, 0, 7); x.fill(); x.fillStyle = '#c9b08a'; x.beginPath(); x.arc(s * 3.45, -0.5, 0.66, 0, 7); x.fill(); } x.fillStyle = '#6d7a69'; x.beginPath(); x.arc(0, -0.2, 3.25, 0, 7); x.fill(); x.fillStyle = '#d9c39c'; for (const s of [-1, 1]) { x.beginPath(); x.ellipse(s * 1.15, -0.8, 1.35, 1.5, 0, 0, 7); x.fill(); } x.beginPath(); x.ellipse(0, 1.35, 2.2, 1.45, 0, 0, 7); x.fill();
+    for (const s of [-1, 1]) { x.fillStyle = '#2a1a1f'; x.beginPath(); x.arc(s * 1.05, -0.65, 0.52, 0, 7); x.fill(); x.fillStyle = '#ffffff'; x.beginPath(); x.arc(s * 1.05 + 0.18, -0.85, 0.17, 0, 7); x.fill(); x.fillStyle = '#5a4a3a'; x.beginPath(); x.ellipse(s * 0.35, 0.55, 0.16, 0.24, s * 0.4, 0, 7); x.fill(); } x.strokeStyle = '#5a4a3a'; x.lineWidth = 0.2; x.lineCap = 'round'; x.beginPath(); x.arc(0, 0.75, 1.3, 0.35, PI - 0.35); x.stroke(); x.lineCap = 'butt'; },
   losa({ x, th, dk, lt, disc, ring }) { disc(6.45, dk(0.14)); disc(6.2, th.walk); ring(5.95, 0.1, dk(0.12)); disc(5.7, th.tile); for (let i = 0; i < 12; i++) for (const m of [-1, 1]) { x.save(); x.rotate(i * PI / 6); x.fillStyle = th.plaza; x.beginPath(); x.moveTo(0, 0); x.lineTo(1.25 * m, -4.6); x.lineTo(0, -5.4); x.fill(); x.fillStyle = m > 0 ? dk(0.08) : lt(0.2); x.beginPath(); x.moveTo(0, 0); x.lineTo(1.25 * m, -4.6); x.lineTo(0, -5.4); x.fill(); x.restore(); } disc(1.75, dk(0.14)); disc(1.6, th.walk); disc(1.1, th.mark); ring(1.1, 0.08, dk(0.15)); },
   granito({ x, th, dk, disc, ring }) { disc(6.5, dk(0.16)); disc(6.25, th.walk); ring(6, 0.16, '#f0cf7a'); disc(5.6, th.tile); for (let i = 0; i < 48; i++) { const a = i / 48 * TAU; x.strokeStyle = '#f0cf7a'; x.lineWidth = 0.1; x.beginPath(); x.moveTo(Math.cos(a) * 4.9, Math.sin(a) * 4.9); x.lineTo(Math.cos(a) * 5.4, Math.sin(a) * 5.4); x.stroke(); } ring(4.6, 0.14, '#f0cf7a'); disc(4.2, th.plaza); x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '6.4px "Alfa Slab One", serif'; x.fillStyle = dk(0.2); x.fillText('$', 0.12, 0.42); x.fillStyle = '#f0cf7a'; x.fillText('$', 0, 0.28); },
   disco({ x, lt, disc, ring }) { disc(6.5, '#0d0826'); disc(6.2, '#1b1238'); for (let i = 0; i < 11; i++) ring(2.7 + i * 0.32, 0.05, lt(0.13)); for (const a of [-0.9, PI - 0.9]) for (const q of [0.34, 0.18]) { wedge(x, 2.4, 6.2, a - q, a + q, lt(0.09)); } disc(2.35, '#ff5ad0'); ring(2, 0.08, '#ffffff'); x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '0.62px Bungee, sans-serif'; x.fillText('CARA B', 0, -1.1); x.fillText('45 RPM', 0, 1.2); disc(0.34, '#1b1238'); ring(6.35, 0.16, '#5ff2ff'); },
@@ -108,22 +121,24 @@ const ROSE = {
   luna({ x, dk, disc, ring }) { disc(6.6, dk(0.3, '20,22,50')); disc(6.35, '#5d6382'); for (let i = 0; i < 24; i++) wedge(x, 5.5, 6.1, i / 24 * TAU, i / 24 * TAU + TAU / 48, '#ffd21f'); disc(5.2, '#737a9c'); x.strokeStyle = dk(0.2, '20,22,50'); x.lineWidth = 0.08; for (let i = 0; i < 6; i++) { x.save(); x.rotate(i * PI / 3); x.beginPath(); x.moveTo(0, -2.3); x.lineTo(0, -5.2); x.stroke(); x.restore(); } for (let i = 0; i < 4; i++) { x.save(); x.rotate(i * PI / 2); x.fillStyle = '#ffffff'; x.beginPath(); x.moveTo(-0.8, -4.7); x.lineTo(0, -3.5); x.lineTo(0.8, -4.7); x.fill(); x.restore(); } ring(2.6, 0.3, '#5ff2ff'); disc(2.1, '#4d5273'); x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '2.3px Bungee, sans-serif'; x.fillText('L9', 0, 0.16); },
 };
 
-export function paintGround(th, z, spots) {
-  const px = 2048, k = px / SIZE, dk = (a, c = '40,18,40') => `rgba(${c},${a})`, lt = a => `rgba(255,255,255,${a})`, F = th.floor, dirt = th.dirt;
+// size: lado del trozo que se pinta · cross: distancia entre avenidas paralelas, en la ciudad, donde se cruzan las de varias zonas · bare: solo el suelo y las avenidas
+export function paintGround(th, z, spots, { size = SIZE, px = 2048, cross = 0, bare = false, out = th.floor } = {}) {
+  const k = px / size, dk = (a, c = '40,18,40') => `rgba(${c},${a})`, lt = a => `rgba(255,255,255,${a})`, F = th.floor, dirt = th.dirt;
   return canvasTex(px, px, x => {
     const r = rng(77 + z); x.fillStyle = th.out; x.fillRect(0, 0, px, px); x.translate(px / 2, px / 2); x.scale(k, k);
     const disc = (rad, c) => { x.fillStyle = c; x.beginPath(); x.arc(0, 0, rad, 0, TAU); x.fill(); };
     const ring = (rad, w, c) => { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); x.arc(0, 0, rad, 0, TAU); x.stroke(); };
     // Baldosa: cara plana, luz arriba a la izquierda y sombra abajo a la derecha
     const slab = (i, j, s, c, a) => { x.globalAlpha = a; x.fillStyle = c; x.fillRect(i, j, s, s); x.globalAlpha = 1; const e = s * 0.045; x.fillStyle = lt(0.2); x.fillRect(i, j, s, e); x.fillRect(i, j, e, s); x.fillStyle = dk(0.11); x.fillRect(i, j + s - e, s, e); x.fillRect(i + s - e, j, e, s); };
-    const h = { x, th, r, dk, lt, disc, ring, slab }; OUT[F](h);
+    const h = { x, th, r, dk, lt, disc, ring, slab }; OUT[out](h);
     // calles en diagonal, para la lectura isométrica
     x.save(); x.rotate(PI / 4);
-    x.fillStyle = dk(0.16); x.fillRect(-7.7, -60, 15.4, 120); x.fillRect(-60, -7.7, 120, 15.4); x.fillStyle = th.walk; x.fillRect(-7.5, -60, 15, 120); x.fillRect(-60, -7.5, 120, 15);
-    if (th.pier) { x.fillStyle = dk(0.2); for (let i = -60; i < 60; i += 0.7) { x.fillRect(-7.5, i, 15, 0.07); x.fillRect(i, -7.5, 0.07, 15); } }
-    x.fillStyle = dk(dirt ? 0.08 : 0.22); x.fillRect(-5.75, -60, 11.5, 120); x.fillRect(-60, -5.75, 120, 11.5); x.fillStyle = th.road; x.fillRect(-5.5, -60, 11, 120); x.fillRect(-60, -5.5, 120, 11);
-    if (dirt) { x.fillStyle = dk(0.12, dirt); for (const s of [-3.4, -2.1, 2.1, 3.4]) { x.fillRect(s - 0.2, -60, 0.4, 120); x.fillRect(-60, s - 0.2, 120, 0.4); } } else { x.fillStyle = th.mark; for (let i = -60; i < 60; i += 3) { x.fillRect(-0.14, i, 0.28, 1.6); x.fillRect(i, -0.14, 1.6, 0.28); } }
-    x.restore();
+    const V = cross ? [-cross, 0, cross] : [0], strip = (o, w, c) => { x.fillStyle = c; for (const q of V) x.fillRect(q + o - w / 2, -60, w, 120); for (const q of V) x.fillRect(-60, q + o - w / 2, 120, w); };
+    strip(0, 15.4, dk(0.16)); strip(0, 15, th.walk);
+    if (th.pier) { x.fillStyle = dk(0.2); for (let i = -60; i < 60; i += 0.7) for (const q of V) { x.fillRect(q - 7.5, i, 15, 0.07); x.fillRect(i, q - 7.5, 0.07, 15); } }
+    strip(0, 11.5, dk(dirt ? 0.08 : 0.22)); strip(0, 11, th.road);
+    if (dirt) { for (const s of [-3.4, -2.1, 2.1, 3.4]) strip(s, 0.4, dk(0.12, dirt)); } else { x.fillStyle = th.mark; for (let i = -60; i < 60; i += 3) for (const q of V) { x.fillRect(q - 0.14, i, 0.28, 1.6); x.fillRect(i, q - 0.14, 1.6, 0.28); } }
+    x.restore(); if (bare) return;
     // anillo de calzada y acera con losas
     disc(31.7, dk(0.16)); disc(31.5, th.walk); if (!dirt) { x.strokeStyle = dk(0.12); x.lineWidth = 0.07; for (let i = 0; i < 100; i++) { const a = i / 100 * TAU; x.beginPath(); x.moveTo(Math.cos(a) * 30, Math.sin(a) * 30); x.lineTo(Math.cos(a) * 31.5, Math.sin(a) * 31.5); x.stroke(); } }
     disc(30.2, dk(dirt ? 0.14 : 0.3)); disc(30, th.road); if (!dirt) { ring(29.4, 0.12, th.mark); ring(25.2, 0.12, th.mark); }

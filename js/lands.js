@@ -1,0 +1,34 @@
+// Las zonas de tu ciudad, en el orden en que se compran. Todo lo que hay que tocar para añadir una está aquí.
+import { PLACES } from './places.js';
+import { SELVA } from './selva.js';
+
+// at: casilla del mapa (la plaza de siempre es 0,0 y el norte va en negativo; nunca al sur, que taparía al jugador)
+// price: lo que cuesta el solar · hard: nivel (desde 0) al que equivale su batalla; sube despacio · boss: quién la defiende · wild: quién entra además de los de siempre [tipo, peso, desde la oleada, 0]
+export const LANDS = [
+  { at: [0, 0], th: PLACES[0] },
+  { at: [0, -1], th: SELVA, price: 15000, hard: 8, boss: [3], wild: [['mono', 4, 0, 0]], news: 'Que no se te suban los monos' },
+  { at: [1, 0], th: PLACES[3], price: 25000, hard: 7.7, boss: [0, 1], news: 'Aquí mandan dos' },
+  { at: [-1, 0], th: PLACES[7], price: 40000, hard: 8.5, boss: [2], news: 'La playa no es pública' },
+  { at: [1, -1], th: PLACES[4], price: 60000, hard: 8.8, boss: [3], wild: [['mono', 3, 0, 0]], news: 'Han subido los monos' },
+  { at: [-1, -1], th: PLACES[6], price: 85000, hard: 9.1, boss: [1, 2], news: 'Todo lo que entra, paga' },
+  { at: [0, -2], th: PLACES[5], price: 115000, hard: 9.4, boss: [0, 3], news: 'La función acaba mal' },
+  { at: [1, -2], th: PLACES[2], price: 150000, hard: 9.7, boss: [2, 1], news: 'Hoy no se duerme' },
+  { at: [-1, -2], th: PLACES[1], price: 200000, hard: 10, boss: [3, 2], news: 'Se acabaron los favores' },
+  { at: [0, -3], th: PLACES[8], price: 260000, hard: 10.4, boss: [2, 3], news: 'La última parcela que queda' },
+];
+export const CITY = 10;   // en el selector del menú, tu ciudad va detrás del nivel 10
+
+/* ---- Lo que da cada torre plantada ---- */
+const HOURS = 4;   // lo que tarda en llenarse un montón de billetes
+export const cap = z => Math.round(z.v * 0.12 * (1 + 0.25 * z.up));
+export const bank = (z, now = Date.now()) => Math.min(cap(z), Math.max(0, z.b + (now - z.at) / 36e5 / HOURS * cap(z)));   // si el reloj del móvil va hacia atrás, no resta
+export const upPrice = z => Math.round(z.v * 0.1 * 1.4 ** z.up / 10) * 10;
+export const UP_MAX = 10;
+export const collect = z => { const v = Math.floor(bank(z)); z.b = 0; z.at = Date.now(); return v; };
+// La torre se guarda en una línea, de abajo arriba: «cafe2 gym1 …»
+export const pack = f => f.map(o => o.k + o.lvl).join(' ');
+export const unpack = t => t.split(' ').filter(Boolean).map(s => [s.slice(0, -1), +s.slice(-1)]);
+export const planted = (floors, value) => ({ t: pack(floors), v: Math.round(value), up: 0, p: 0, b: Math.round(value * 0.03), at: Date.now() });   // nace con algo dentro: se cobra nada más verla
+// Revancha ganada con una torre mejor: se cambia la plantada y conserva los pisos que le hayas pagado
+export function replant(z, floors, value) { if (value <= z.v) return false; const own = unpack(z.t), extra = z.up ? own.slice(-z.up) : [], b = bank(z); z.t = pack([...floors, ...extra.map(([k, lvl]) => ({ k, lvl }))]); z.v = Math.round(value); z.b = b; z.at = Date.now(); return true; }
+export const newCity = first => ({ z: [first], paid: 0, built: false });

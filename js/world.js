@@ -14,13 +14,38 @@ const CALM = matchMedia('(prefers-reduced-motion: reduce)');   // sin balanceos 
 const DEAL = [1070019337, -1466728958, 111488255, -313957806, -2075835437, -1520677376, 317878155, -2042199149, 792113104];
 
 // Cielo en degradado, con nubes de juguete al fondo
-const sky = th => canvasTex(4, 256, x => { const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, th.sky); g.addColorStop(0.75, th.haze); g.addColorStop(1, th.haze); x.fillStyle = g; x.fillRect(0, 0, 4, 256); });
+export const paintSky = (x, top, haze) => { const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, top); g.addColorStop(0.75, haze); g.addColorStop(1, haze); x.fillStyle = g; x.fillRect(0, 0, 4, 256); };
+const sky = th => canvasTex(4, 256, x => paintSky(x, th.sky, th.haze));
+export const wipeOut = g => g.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.dispose?.(); if (!o.material.userData.shared) { o.material.map?.dispose(); o.material.dispose(); } } });   // libera la memoria de un escenario
+
+export const STEP = 60;   // distancia entre plazas vecinas en la ciudad: sus rotondas se tocan
+const busy = (x, z) => { const a = Math.abs(x), b = Math.abs(z); return Math.hypot(STEP - Math.max(a, b), Math.min(a, b)) < 31.8; };   // ahí cae la calle de la plaza vecina
+/* Lo que rodea una plaza. Lo comparten los niveles y las zonas de la ciudad (town.js), que dejan huecos para pasar de una a otra */
+export function dress(c, K, gap) {
+  const { near, r, r2, th, spots } = c;
+  for (let i = 0; i < 30; i++) { const a = i / 30 * PI * 2, front = Math.sin(a) > 0.35; if (Math.abs(((a + PI / 4) % (PI / 2)) - 0) < 0.2 || Math.abs(((a + PI / 4) % (PI / 2)) - PI / 2) < 0.2) continue; const a2 = a + (r2() - 0.5) * 0.09, d2 = 33.7 - r2() * 1.1, x = Math.cos(a2) * d2, zz = Math.sin(a2) * d2; if (gap && busy(x, zz)) continue; if (i % 3 === 0 && !front) { K.farola(near, x, zz, th); spots.push([x, zz, 0.8]); } else { const k = front ? 0.55 + r() * 0.2 : 0.9 + r() * 0.5; K.planta(near, x, zz, k, r2, front, th); spots.push([x, zz, 1.9 * k, 0.36]); } }
+  // vallas del borde
+  for (let i = 0; i < 56; i++) {
+    const a = i / 56 * PI * 2; if (gap?.(i)) continue; if (i % 7 < 2 && !(gap && i % 14 < 2)) { if (th.cones && i % 7 === 0 && r2() < 0.6) cone(near, Math.cos(a) * 24.2, Math.sin(a) * 24.2, r2() < 0.25); continue; } const d = 24.1 + (r2() - 0.5) * 0.22; near.at(Math.cos(a) * d, 0, Math.sin(a) * d, -a + (r2() - 0.5) * 0.2);
+    K.valla(near, i, r2); spots.push([Math.cos(a) * 24.1, Math.sin(a) * 24.1, 1.1, 0.26]);
+  }
+  // Mobiliario de la acera de enfrente, repartido sin compás
+  { const P = K.trastos || Object.values(STREET), n0 = r2() * P.length | 0; for (let i = 0; i < 13; i++) { const a = (i + 0.2 + r2() * 0.6) / 13 * PI * 2, w = ((a + PI / 4) % (PI / 2)) * 2 / PI; if (Math.abs(w - 0.5) > 0.36) continue; const X = Math.cos(a) * 31, Z = Math.sin(a) * 31; if (gap && busy(X, Z)) continue; near.at(X, 0, Z, -a - PI / 2 + (r2() - 0.5) * 0.12); P[(n0 + i * 5) % P.length](near, r2, th.night); spots.push([X, Z, 1.5, 0.3]); } }
+}
+// Obstáculos sólidos y piedras traicioneras. 'keep' son sitios que hay que dejar libres: [x, z, radio]
+export function clutter(g, K, th, q, n, spots, keep = []) {
+  const solids = [], rocks = [], s = new B(), free = (x, zz, d) => solids.every(s => Math.hypot(s.x - x, s.z - zz) > s.r + d) && rocks.every(s => Math.hypot(s.x - x, s.z - zz) > d + 0.6) && keep.every(k => Math.hypot(k[0] - x, k[1] - zz) > k[2] + 1);
+  th.solids.forEach((k, i) => { const a = PI / 4 + i * PI / 2 + (q() - 0.5) * 0.7, d = 10.5 + q() * 4, x = Math.cos(a) * d, zz = Math.sin(a) * d; if (keep.length && i === 2) return; /* en la ciudad, ahí va la torre plantada */ s.at(x, 0, zz, PI / 4); const rad = (K.solidos?.[k] || SOLID[k])(s); solids.push({ x, z: zz, r: rad }); spots.push([x, zz, rad * 1.75, 0.5]); });
+  s.at(); g.add(alive(s.build())); const rg = rockGeo();
+  for (let t = 0; rocks.length < n && t < 300; t++) { const a = q() * PI * 2, d = 6.5 + q() * 13, x = Math.cos(a) * d, zz = Math.sin(a) * d; if (!free(x, zz, 3)) continue; const m = mesh(rg.clone()); m.position.set(x, 0, zz); m.rotation.y = q() * 6; m.scale.setScalar(1.05 + q() * 0.3); g.add(m); rocks.push({ x, z: zz, r: 0.62, cd: 0, m }); spots.push([x, zz, 1.05, 0.4]); }
+  return { solids, rocks };
+}
 
 export class World {
   constructor(scene) { this.scene = scene; this.group = null; this.solids = []; this.rocks = []; this.live = []; }
   build(z) {
     const zi = z % 9, th = placeOf(z), K = { ...CIUDAD, ...th.kit }, r = rng(1000 + z * 97), r2 = rng(5000 + z * 31), q = rng(DEAL[z] ?? 9000 + z * 97), chim = [];   // q: obstáculos · r y r2: decorado
-    if (this.group) { this.scene.remove(this.group); this.group.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.dispose?.(); if (!o.material.userData.shared) { o.material.map?.dispose(); o.material.dispose(); } } }); }
+    this.drop();
     const g = this.group = new T.Group(); this.theme = th; this.solids = []; this.rocks = []; this.live = [];
     this.scene.background?.dispose?.(); this.scene.background = sky(th); this.scene.fog = new T.Fog(th.haze, 46, 118);
     shared.uRim.value.set(th.rim); shared.uRimK.value = th.rimK; shared.uGlow.value = th.glow ?? (th.night ? 1.3 : 0.5);
@@ -37,27 +62,15 @@ export class World {
       K.casa(c);
     }
     K.fondo?.(c);
-    for (let i = 0; i < 30; i++) { const a = i / 30 * PI * 2, front = Math.sin(a) > 0.35; if (Math.abs(((a + PI / 4) % (PI / 2)) - 0) < 0.2 || Math.abs(((a + PI / 4) % (PI / 2)) - PI / 2) < 0.2) continue; const a2 = a + (r2() - 0.5) * 0.09, d2 = 33.7 - r2() * 1.1, x = Math.cos(a2) * d2, zz = Math.sin(a2) * d2; if (i % 3 === 0 && !front) { K.farola(near, x, zz, th); spots.push([x, zz, 0.8]); } else { const k = front ? 0.55 + r() * 0.2 : 0.9 + r() * 0.5; K.planta(near, x, zz, k, r2, front, th); spots.push([x, zz, 1.9 * k, 0.36]); } }
-    // vallas del borde
-    for (let i = 0; i < 56; i++) {
-      const a = i / 56 * PI * 2; if (i % 7 < 2) { if (th.cones && i % 7 === 0 && r2() < 0.6) cone(near, Math.cos(a) * 24.2, Math.sin(a) * 24.2, r2() < 0.25); continue; } const d = 24.1 + (r2() - 0.5) * 0.22; near.at(Math.cos(a) * d, 0, Math.sin(a) * d, -a + (r2() - 0.5) * 0.2);
-      K.valla(near, i, r2); spots.push([Math.cos(a) * 24.1, Math.sin(a) * 24.1, 1.1, 0.26]);
-    }
-    // Mobiliario de la acera de enfrente, repartido sin compás
-    { const P = K.trastos || Object.values(STREET), n0 = r2() * P.length | 0; for (let i = 0; i < 13; i++) { const a = (i + 0.2 + r2() * 0.6) / 13 * PI * 2, w = ((a + PI / 4) % (PI / 2)) * 2 / PI; if (Math.abs(w - 0.5) > 0.36) continue; const X = Math.cos(a) * 31, Z = Math.sin(a) * 31; near.at(X, 0, Z, -a - PI / 2 + (r2() - 0.5) * 0.12); P[(n0 + i * 5) % P.length](near, r2, th.night); spots.push([X, Z, 1.5, 0.3]); } }
+    dress(c, K);
     if (th.clouds) for (let i = 0; i < 9; i++) { const x = -96 + i * 24 + r() * 8, y = 34 + r() * 16, k = 2.6 + r() * 2.4; b.at(); for (let q = -2; q <= 2; q++) b.sph(k * (1.15 - Math.abs(q) * 0.26), th.clouds, x + q * k * 0.85, y - Math.abs(q) * k * 0.1, -104, { seg: 10, glow: 0.5, sz: 0.5, sy: 0.72, limb: [3 + i * 0.105, 0] }); }
     K.aire?.(b, r); b.at(); g.add(signs.build()); near.at(); for (const o of [b, near]) { const m = alive(o.build(), false); m.receiveShadow = false; m.matrixAutoUpdate = false; g.add(m); }
-    // Obstáculos sólidos y piedras traicioneras
-    const free = (x, zz, d) => this.solids.every(s => Math.hypot(s.x - x, s.z - zz) > s.r + d) && this.rocks.every(s => Math.hypot(s.x - x, s.z - zz) > d + 0.6);
-    const s = new B();
-    th.solids.forEach((k, i) => { const a = PI / 4 + i * PI / 2 + (q() - 0.5) * 0.7, d = 10.5 + q() * 4, x = Math.cos(a) * d, zz = Math.sin(a) * d; s.at(x, 0, zz, PI / 4); const rad = (K.solidos?.[k] || SOLID[k])(s); this.solids.push({ x, z: zz, r: rad }); spots.push([x, zz, rad * 1.75, 0.5]); });
-    s.at(); g.add(alive(s.build())); this.city = new City(g, th.night, chim, K.flota, th.puff); this.sway = th.sway;
-    const rg = rockGeo(), n = 7 + Math.min(5, z);
-    for (let t = 0; this.rocks.length < n && t < 300; t++) { const a = q() * PI * 2, d = 6.5 + q() * 13, x = Math.cos(a) * d, zz = Math.sin(a) * d; if (!free(x, zz, 3)) continue; const m = mesh(rg.clone()); m.position.set(x, 0, zz); m.rotation.y = q() * 6; m.scale.setScalar(1.05 + q() * 0.3); g.add(m); this.rocks.push({ x, z: zz, r: 0.62, cd: 0, m }); spots.push([x, zz, 1.05, 0.4]); }
+    Object.assign(this, clutter(g, K, th, q, 7 + Math.min(5, z), spots)); this.city = new City(g, th.night, chim, K.flota, th.puff); this.sway = th.sway;
     const ground = new T.Mesh(new T.PlaneGeometry(SIZE, SIZE), new T.MeshLambertMaterial({ map: paintGround(th, zi, spots), alphaTest: th.deep ? 0.5 : 0 })); ground.rotation.x = -PI / 2; ground.receiveShadow = true; g.add(ground);
     for (const f of this.live) f(0, shared.uTime.value);
     this.scene.add(g); return th;
   }
+  drop() { if (this.group) { this.scene.remove(this.group); wipeOut(this.group); this.group = null; } }
   // La ciudad se mueve sola y reacciona: salta con los golpes, se dobla con el viento y baila al ganar
   update(rdt, g) {
     const dt = rdt * (g.ts ?? 1), w = g.sim?.wind, s = g.shake || 0, calm = CALM.matches; shared.uTime.value += dt;

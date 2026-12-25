@@ -34,6 +34,8 @@ h1, h2, .go, .alt, .cash, .cap b, .gain b, #banner b, #shout, #tabs button, .zon
 .tw { text-align: right; color: #fff; }
 .tw b { display: block; font-size: 24px; line-height: 1.1; -webkit-text-stroke: 6px var(--tinta); paint-order: stroke fill; }
 .tw span { display: inline-flex; align-items: center; gap: 4px; margin-top: 5px; padding: 2px 9px 2px 6px; background: var(--tinta); border-radius: 9px; font-size: 15px; } .tw em { font-style: normal; } .tw svg { width: 16px; height: 16px; fill: var(--sol); }
+#hud.calm .track, #hud.calm .hp, #hud.calm .tw { display: none; } #hud.calm .row { margin-top: 2px; }
+#home { position: fixed; top: calc(12px + var(--st)); right: max(14px, calc(50vw - 266px)); }
 #banner { position: fixed; left: 0; right: 0; top: 21%; text-align: center; pointer-events: none; opacity: 0; padding: 0 16px; }
 #banner b { display: block; font-size: clamp(28px, 9vw, 46px); line-height: 1.05; color: #fff; -webkit-text-stroke: 9px var(--tinta); paint-order: stroke fill; text-wrap: balance; }
 #banner span { display: inline-block; margin-top: 8px; padding: 4px 14px; border-radius: 8px; background: var(--tinta); color: #fff; font-size: 16px; }

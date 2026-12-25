@@ -100,6 +100,10 @@ const TOWN = [
     S('neon', 'GRAVEDAD CERO', 'LAS COPAS SE VAN SOLAS', '#11152e', '#5ff2ff', '#ffe23d'), S('bloque', 'OXÍGENO A GRANEL', 'RESPIRE Y PAGUE', '#e9eef8', '#2f5fd0', '#a9bdf0'), S('neon', 'Motel El Cráter', 'SILENCIO TOTAL', '#1a1138', '#ff8fd8', '#8ff7ff', { f: 1 }),
     S('dibujo', 'QUESO LUNAR', 'Eran piedras. Perdón', '#ffe07a', '#3d3a5c', '#8a7fc0', { i: 'jarra' }), S('dibujo', 'TALLER PLATILLO', 'Abducciones aparte', '#d9dff0', '#23264a', '#6a5cff', { i: 'llave' }), S('mano', 'SE VENDE PARCELA', 'soleada catorce días seguidos', '#eef0f7', '#c5281c', '#3d3a5c')],
   ads: [A('g', 'LA TIERRA|QUEDA LEJOS', 'Compre aquí', '#1a2a6b', '#5ff2ff', '#0b1236'), A('s', 'MONOPOLIO S. A.', '¿Qué se creía?', '#120d2b', '#ffd21f', '#7a2bd6', { p: rayos })] },
+  { signs: [ // La Selva
+    S('mano', 'BAR LA LIANA', 'se entra colgado', '#f0dfb4', '#2f7a3a', '#c9563d'), S('dibujo', 'PLÁTANOS PACO', 'Por kilos o por monos', '#ffd21f', '#3d2412', '#2f8f4a', { i: 'corazon' }), S('marco', 'HOTEL EL TEMPLO', 'MIL AÑOS SIN REFORMAR', '#4a5a44', '#f7e9b8', '#d9a93f'),
+    S('bloque', 'SAFARI TOÑÍN', 'VUELVEN CASI TODOS', '#c9563d', '#fff0b8', '#6e2417'), S('cursiva', 'Zumos Coco', 'CON SOMBRILLA', '#1f8a6a', '#fff6d8', '#0d4a38'), S('mano', 'NO DAR DE COMER', 'a los monos. Ya comen solos', '#fff6e0', '#c5281c', '#3d2412')],
+  ads: [A('s', 'REPELENTE|ZUMBA', 'A veces los atrae', '#2f8f4a', '#fff0b8', '#123f22', { p: rayos }), A('m', 'SE BUSCA MONO|RESPONSABLE', 'Abstenerse el resto', '#f0dfb4', '#3d2412', '#d9c08a')] },
 ];
 
 // Acumula carteles y los convierte en una sola malla con una sola textura
