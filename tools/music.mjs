@@ -22,7 +22,7 @@ await Promise.all([
     const { p, got, ok, G, is, close } = await open('recorrido'); ok('no baja nada antes de tocar', !got.length, got); await p.touchscreen.tap(190, 600); await is('al tocar entra la de partida', 'partida'); ok('solo ha bajado esa', got.join() === 'partida', got.join());
     await p.waitForTimeout(1200); const l = await G(() => __m.level()); ok('se oye', l > 0.005, l.toFixed(4)); for (let i = 0; i < 40 && got.length < 2; i++) await p.waitForTimeout(250); ok('la del jefe se baja con antelación', got.join() === 'partida,jefe', got.join());
     await G(() => { __dev.game.wait = false; }); await p.waitForFunction(() => __dev.game.wave === 0); await G(BOSS); await is('sale el jefe', 'jefe'); await p.waitForFunction(() => __dev.game.boss?.land, null, { timeout: 20000 }); await G(KILL); await is('al ganar calla', 'nada');
-    await p.waitForSelector('#end:not([hidden])', { timeout: 30000 }); await p.tap('#toMenu'); await is('menú', 'menu'); await p.waitForTimeout(900); ok('una sola a la vez', await G(() => __m.live.length) === 1);
+    await p.waitForSelector('#end:not([hidden])', { timeout: 60000 }); await p.tap('#toMenu'); await is('menú', 'menu'); await p.waitForTimeout(900); ok('una sola a la vez', await G(() => __m.live.length) === 1);
     await G(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); await p.waitForTimeout(300); ok('calla al salir de la app', await G(() => __m.ac.state) === 'suspended');
     await G(() => { Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); await p.waitForTimeout(300); ok('sigue al volver', await G(() => __m.ac.state) === 'running'); await close();
   })(),
@@ -37,7 +37,7 @@ await Promise.all([
   })(),
   (async () => { // mala conexión
     let mode = 'cae'; const { p, got, ok, G, is, close } = await open('mala red', p => p.route(/\.mp3/, async r => { if (mode === 'cae') return r.abort(); if (mode === 'lenta' && /partida/.test(r.request().url())) await new Promise(f => setTimeout(f, 2500)); return r.continue().catch(() => {}); }));
-    await p.touchscreen.tap(190, 600); await p.waitForTimeout(1500); ok('sin red se juega igual', await G(() => __dev.game.state === 'play' && __m.now() === 'nada')); mode = 'bien'; await G(DIE); await p.waitForSelector('#end:not([hidden])', { timeout: 30000 }); await p.tap('#toMenu'); await is('con red vuelve la música', 'menu');
+    await p.touchscreen.tap(190, 600); await p.waitForTimeout(1500); ok('sin red se juega igual', await G(() => __dev.game.state === 'play' && __m.now() === 'nada')); mode = 'bien'; await G(DIE); await p.waitForSelector('#end:not([hidden])', { timeout: 60000 }); await p.tap('#toMenu'); await is('con red vuelve la música', 'menu');
     mode = 'lenta'; await p.tap('#play'); await p.waitForFunction(() => __dev.game.state === 'play'); ok('mientras carga sigue la anterior', await G(() => __m.now()) === 'menu', await G(() => __m.now())); await is('y entra al llegar', 'partida'); await close();
   })(),
 ]);

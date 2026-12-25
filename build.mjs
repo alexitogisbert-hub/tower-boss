@@ -18,5 +18,5 @@ const swap = (s, from, to) => { if (!s.includes(from)) throw new Error('No encue
 for (const [f, url] of fonts) { css = swap(css, '../fonts/' + f, url); html = swap(html, 'fonts/' + f, url); }
 for (const f of readdirSync('music').filter(f => f.endsWith('.mp3'))) juego = swap(juego, 'music/' + f, put(f, read('music/' + f)));
 html = swap(html, '<link rel="stylesheet" href="css/style.css">', `<style>${css.trim()}</style>`); html = swap(html, 'img/logo.webp', logo); html = swap(html, 'js/main.js', put('juego.js', juego));
-writeFileSync(OUT + '/index.html', html); cpSync('img', OUT + '/img', { recursive: true, filter: f => !f.endsWith('logo.webp') });
+writeFileSync(OUT + '/index.html', html); cpSync('app.webmanifest', OUT + '/app.webmanifest'); cpSync('img', OUT + '/img', { recursive: true, filter: f => !f.endsWith('logo.webp') });
 console.log(readdirSync(FILES).join('\n'));

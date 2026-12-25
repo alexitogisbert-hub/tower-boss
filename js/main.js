@@ -89,6 +89,11 @@ async function boot() {
   const KEY = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' };
   addEventListener('keydown', e => { const k = KEY[e.code]; if (k && mode === 'game') { keys.add(k); e.preventDefault(); } if ((e.code === 'Enter' || e.code === 'Space') && document.activeElement === document.body) { if (!$('menu').hidden) $('play').click(); else if (!$('end').hidden) $('again').click(); } }); addEventListener('keyup', e => keys.delete(KEY[e.code])); addEventListener('blur', () => { keys.clear(); if (pid !== null) up(); });
   for (const ev of ['pointerup', 'touchend', 'keydown']) addEventListener(ev, () => { if (!document.hidden) audio.init(); }, { capture: true, passive: true });   // en la primera visita no se pulsa ningún botón antes de jugar
+  // Abierto desde el icono de inicio, a pantalla completa: Android pinta la barra del reloj de un color liso y no deja ver el juego detrás. El navegador exige un toque;
+  // no vale el de compartir, que necesita el suyo, ni con los ajustes abiertos, que quedarían debajo. Con el icono instalado desde app.webmanifest ya sale así desde el principio
+  const APP = matchMedia('(display-mode: standalone) and (pointer: coarse)');
+  addEventListener('pointerup', e => { if (APP.matches && !document.fullscreenElement && !$('opts').open && !e.target.closest?.('#set, #share')) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {}); }, true);
+  addEventListener('beforeinstallprompt', e => e.preventDefault());   // sin carteles de «instalar» encima del juego
   addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('gesturestart', e => e.preventDefault());
   function keyboard(dt) { if (pid !== null) return; const x = keys.has('r') - keys.has('l'), z = keys.has('d') - keys.has('u'), n = Math.hypot(x, z); if (n) { kb = [x / n, z / n, Math.min(1, kb[2] + dt * 9)]; } else kb[2] = Math.max(0, kb[2] - dt * 12); if (n || kb[2] > 0 || game.input.k) game.input = { x: kb[0], z: kb[1], m: kb[2], k: true }; }
 

@@ -23,3 +23,7 @@ saca(1024, 'tools/logo/logo-1024.png', optimize=True)
 saca(384, 'img/logo.webp', quality=88, method=6)
 saca(192, 'img/logo-192.png', optimize=True)
 saca(180, 'img/logo-180.png', optimize=True)
+saca(512, 'img/logo-512.png', optimize=True)
+# Icono que Android recorta en círculo: más pequeño y apoyado en el borde de abajo, para que no pierda los dados ni los billetes
+lado = int(W * 0.8); fondo = Image.new('RGB', (W, W), im.getpixel((8, 8))); fondo.paste(im.resize((lado, lado), Image.LANCZOS), ((W - lado) // 2, W - lado)); im = fondo
+saca(512, 'img/logo-512-redondo.png', optimize=True)
