@@ -216,7 +216,7 @@ export class Game {
       const b = { k: 'boss' + id, c: { ...c, big: true, moves: lap ? [...c.moves, 'rain'] : c.moves }, boss: true, x: Math.cos(a) * 15, z: Math.sin(a) * 15, y: 16 + i * 7, vy: 0, vx: 0, vz: 0, kx: 0, kz: 0, hp, max: hp, r: c.r, s: c.scale, hit: 0, atk: 2.2 + i * 1.1, st: 0, tt: 0, slow: 0, stun: 0, fl: 0, ph: 0, a: PI, spd: c.spd, off: 0, pop: 1, mv: i, land: false };
       this.bosses.push(b); this.enemies.push(b);
     });
-    const name = tr(twin ? '¡Jefes a pares!' : BOSSES[z % 3]); this.ui.banner(name, twin ? tr('{} y {}', ...ids.map(i => tr(BOSSES[i]))) : tr(['El barrio es suyo. Dice él', 'Papeles, por favor', 'Viene a comprarte'][ids[0]]), 'boss'); this.ui.boss(true, name.replace(/[¡!]/g, '')); audio.play('boss'); audio.music(2, z); buzz([60, 40, 60]);
+    const name = tr(twin ? '¡Jefes a pares!' : BOSSES[z % 3]); this.ui.banner(name, twin ? tr('{} y {}', ...ids.map(i => tr(BOSSES[i]))) : tr(['El barrio es suyo. Dice él', 'Papeles, por favor', 'Viene a comprarte'][ids[0]]), 'boss'); this.ui.boss(true, name.replace(/[¡!]/g, '')); audio.play('boss'); audio.music(2); buzz([60, 40, 60]);
   }
   damage(e, dmg, o = {}) {
     if (e.dead || (e.boss && !e.land)) return;

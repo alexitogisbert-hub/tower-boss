@@ -1,6 +1,6 @@
 # Tower Boss
 
-Juego web 3D para móvil: `index.html`, `css/`, `js/`, `fonts/`, `img/` y `lib/` (Three.js r180). En local funciona tal cual, sin compilar. Al subirlo, Vercel ejecuta `build.mjs`, que lo junta en pocos archivos dentro de `dist/`.
+Juego web 3D para móvil: `index.html`, `css/`, `js/`, `fonts/`, `music/`, `img/` y `lib/` (Three.js r180). En local funciona tal cual, sin compilar. Al subirlo, Vercel ejecuta `build.mjs`, que lo junta en pocos archivos dentro de `dist/`.
 
 - Probar en local: `python3 -m http.server 8123` y abrir `http://localhost:8123`
 - Equilibrio (precios, vida, jefes, mejoras, qué trae cada nivel): `js/config.js`
@@ -8,6 +8,7 @@ Juego web 3D para móvil: `index.html`, `css/`, `js/`, `fonts/`, `img/` y `lib/`
 - Compartir: foto y enlace de reto (`?reto=84`) en `js/share.js`, encuadre de la foto en `shot()` de `js/main.js`
 - Inglés: `js/text.js` (`?lang=en` o `?lang=es` para probar). Lo que falte por traducir lo avisa `node tools/viral.mjs`
 - Contadores anónimos: `js/count.js`. Hay que activar Web Analytics en el panel de Vercel; cada paso sale como una página: `/juega`, `/infinita`, `/termina`, `/repite`, `/comparte`, `/reto`
+- Música: tres canciones CC0 en `music/` (autores en `music/LICENCIAS.txt`); volumen `VOL` y cambios en `js/audio.js` · prueba: `node tools/music.mjs`
 - Viento y cajas fuertes: `js/hazards.js` · celebración al ganar: `js/party.js` · logo: modelo en `tools/logo/modelo.py` (Blender) y montaje en `tools/logo/icono.py`; original en `tools/logo/logo-1024.png` · imagen al compartir: `img/portada.jpg`
 - Nueve escenarios, uno por nivel (del 10 en adelante se repiten con otra luz): `js/places.js` · suelos pintados: `js/ground.js` · montaje del nivel y obstáculos: `js/world.js` · rótulos y vallas: `js/signs.js` · tráfico y humo: `js/city.js` · balanceo de casas, árboles y banderas: `LIVE` en `js/gfx.js`
 - Física de la torre: `js/tower.js` · banco de pruebas: `node tools/physics.mjs`

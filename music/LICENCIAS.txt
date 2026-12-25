@@ -1,0 +1,5 @@
+Música libre (CC0 1.0, dominio público): se puede usar y modificar, también en proyectos comerciales, sin citar al autor. Aun así, gracias.
+menu.mp3      Furniture Shop          SkyleTheFrench   https://opengameart.org/content/furniture-shop
+partida.mp3   That's What Friends Do  3xBlast          https://opengameart.org/content/3xblast-free-music-pack-15-songs
+jefe.mp3      Jazzy Battle Theme      MintoDog         https://opengameart.org/content/jazzy-battle-theme
+Cambios: volumen igualado, comprimidas a 96 kbps y con 0,15 s repetidos a cada lado para que den la vuelta sin corte (ver js/audio.js).

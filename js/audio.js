@@ -1,4 +1,4 @@
-// Sonido sintetizado: nada que descargar.
+// Los efectos se sintetizan aquí mismo. La música son tres canciones de music/ (CC0) y solo se descarga la que toca, con el sonido puesto.
 let ac, master, noise, on = true;
 const last = {};
 export const audio = {
@@ -8,18 +8,36 @@ export const audio = {
     try {
       ac = new (window.AudioContext || window.webkitAudioContext)();
       const comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; comp.connect(ac.destination);
-      master = ac.createGain(); master.gain.value = on ? 0.55 : 0; master.connect(comp);
+      master = ac.createGain(); master.gain.value = on ? 0.55 : 0; master.connect(comp); tune();
       noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     } catch { ac = null; }
   },
-  set(v) { on = v; if (master) master.gain.setTargetAtTime(v ? 0.55 : 0, ac.currentTime, 0.03); },
+  set(v) { on = v; if (master) master.gain.setTargetAtTime(v ? 0.55 : 0, ac.currentTime, 0.03); tune(); },
   pause(p) { if (ac) p ? ac.suspend() : ac.resume(); },
-  music() {},   // el juego avisa aquí del momento (0 menú · 1 partida · 2 jefe · 3 silencio) y del nivel. Sin música por ahora
+  // 0 menú · 1 partida · 2 jefe · 3 silencio. «boss»: la partida tiene jefe
+  music(k, b = false) { want = k; boss = b; clearTimeout(ahead); tune(); },
   play(name, v = 1) {
     if (!ac || !on || ac.state !== 'running') return;
     const t = ac.currentTime, gap = GAP[name] ?? 0.04; if (t - (last[name] || 0) < gap) return; last[name] = t; SFX[name]?.(t, v);
   },
 };
+/* ---- Música ---- */
+// Cada archivo repite un trozo del final delante y del principio detrás: con PAD segundos de margen la vuelta no se nota, meta el navegador el silencio que meta.
+const SONGS = [['music/menu.mp3', 73.84617], ['music/partida.mp3', 86.70968], ['music/jefe.mp3', 81.23077]], PAD = 0.1, VOL = 0.2, files = [];
+let want = 3, aim = 3, now = null, boss = false, ahead;
+const file = k => files[k] ||= fetch(SONGS[k][0]).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(e => { files[k] = null; throw e; });
+function hush(secs) { if (!now) return; const { s, g } = now, t = ac.currentTime; now = null; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.setTargetAtTime(0, t, secs / 4); s.stop(t + secs * 1.5); }
+async function tune() {
+  const k = ac && on ? want : 3; if (k === aim) return; aim = k;
+  if (k === 3) return hush(0.5);
+  if (now?.k === k) return;
+  try {
+    const b = await ac.decodeAudioData((await file(k)).slice(0)); if (aim !== k || now?.k === k) return;   // ya ha cambiado el momento
+    hush(0.6); const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime + (k === 2 ? 0.9 : 0.1); s.buffer = b; s.loop = true; s.loopStart = PAD; s.loopEnd = PAD + SONGS[k][1];   // la del jefe espera a que acabe su aviso
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(VOL, t + 0.25); s.connect(g).connect(ac.destination); s.start(t, PAD); now = { k, s, g };
+    if (boss) ahead = setTimeout(() => on && file(2).catch(() => {}), 60e3);   // la del jefe se baja con la partida en marcha, para que entre a tiempo
+  } catch { if (aim === k) aim = 3; }   // sin conexión: se juega sin música y se prueba en el siguiente cambio
+}
 const GAP = { cash: 0.045, hit: 0.05, boom: 0.08, creak: 0.28, shot: 0.07, zap: 0.1, step: 0.2, laser: 0.14, bite: 0.12, firework: 0.12, note: 0.02, heal: 0.2 };
 function tone(t, f0, f1, dur, type = 'square', g = 0.2, out = master) { const o = ac.createOscillator(), a = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); a.gain.setValueAtTime(0.0001, t); a.gain.linearRampToValueAtTime(g, t + 0.006); a.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(a).connect(out); o.start(t); o.stop(t + dur + 0.02); }
 function hiss(t, dur, freq, g = 0.3, type = 'lowpass', f1 = freq, out = master, q = 0.8) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), a = ac.createGain(); s.buffer = noise; s.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(freq, t); if (f1 !== freq) f.frequency.exponentialRampToValueAtTime(f1, t + dur); a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(f).connect(a).connect(out); s.start(t, Math.random() * 0.8); s.stop(t + dur + 0.02); }

@@ -43,15 +43,15 @@ async function boot() {
   function loadZone(z) { if (cur === z) return; cur = z; const th = world.build(z); hemi.color.set(th.hemi[0]); hemi.groundColor.set(th.hemi[1]); hemi.intensity = th.hemi[2]; sun.color.set(th.sun[0]); sun.intensity = th.sun[1]; sunDir.set(...th.sun[2]); document.querySelector('meta[name=theme-color]').content = th.sky; document.body.style.background = th.sky; }
   const SHOW = [['cafe', 2], ['gym', 1], ['bank', 1], ['casino', 2]];
   function show() { const d = save.d; game.zone = d.sel; game.showcase([...SHOW, ...d.biz.slice(-3).map(k => [k, 1])]); game.face = 0.5; }
-  function go(z) { audio.init(); ui.screen('game'); ui.shownCash = ui.latAt = 0; if (save.d.runs < 2) ui.hint(); audio.music(1, z); mode = 'game'; snap = true; hudH = 0; count('juega'); }
+  function go(z) { audio.init(); ui.screen('game'); ui.shownCash = ui.latAt = 0; if (save.d.runs < 2) ui.hint(); audio.music(1, !game.inf); mode = 'game'; snap = true; hudH = 0; count('juega'); }
   const app = {
     play(z) { z = Math.min(z, save.d.zone); save.d.sel = z; loadZone(z); game.start(z); ui.boss(false); go(z); },
     // Siempre en el mismo barrio y con lo mismo para todos: así los metros se pueden comparar
     inf() { loadZone(0); game.start(0, { reto, best: save.d.inf }); ui.boss(false); ui.goal(); go(0); count('infinita'); },
     thumbs() { const r = thumbs(renderer); quality(); return r; },
     poster(p, m) { return poster(shot(p), m, document.querySelector('header .logo')); },
-    menu(open = false) { mode = 'menu'; game.input.m = 0; turn = turnV = 0; ui.open = open; loadZone(save.d.sel); show(); ui.menu(); ui.screen('menu'); audio.music(0, save.d.sel); snap = true; },
-    zone(z) { loadZone(z); show(); audio.music(0, z); },
+    menu(open = false) { mode = 'menu'; game.input.m = 0; turn = turnV = 0; ui.open = open; loadZone(save.d.sel); show(); ui.menu(); ui.screen('menu'); audio.music(0); snap = true; },
+    zone(z) { loadZone(z); show(); audio.music(0); },
     refresh(type, k) { if (type === 'car' || type === 'use' || type === 'biz') show(); game.applyUpgrades(); fx.burst(0, 4, 3, 24, ['#ffd21f', '#ff3b30', '#ffffff'], 7, 0.24); },
   };
 
