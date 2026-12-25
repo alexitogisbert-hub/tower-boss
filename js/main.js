@@ -10,6 +10,9 @@ import { clamp, lerp, mesh, shared, outline } from './gfx.js';
 import { floorGeo, roofGeo, CARRIER } from './models.js';
 import { SIGN_FONTS } from './signs.js';
 import * as cfg from './config.js';
+import { t, page } from './text.js';
+import { count } from './count.js';
+import { reto, poster, PHOTO } from './share.js';
 
 const $ = id => document.getElementById(id);
 const wait = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
@@ -26,9 +29,10 @@ function thumbs(renderer) {
 }
 
 async function boot() {
+  page(document.body); count(''); if (reto) count('reto');
   try { await wait(Promise.all([document.fonts.load('60px Bungee', '¡$09Ñ'), document.fonts.load('700 16px Rubik'), ...SIGN_FONTS.map(f => document.fonts.load(...f))]), 3000); } catch { /* se usa la fuente de reserva */ }
   let renderer;
-  try { renderer = new T.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' }); } catch { $('loadT').textContent = 'Este navegador no puede mostrar gráficos 3D (WebGL). Prueba con Chrome o Safari actualizados.'; return; }
+  try { renderer = new T.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' }); } catch { $('loadT').textContent = t('Este navegador no puede mostrar gráficos 3D (WebGL). Prueba con Chrome o Safari actualizados.'); return; }
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(42, 1, 1, 260), hemi = new T.HemisphereLight(), sun = new T.DirectionalLight();
   sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.normalBias = 0.05; sun.shadow.bias = -0.0006; scene.add(hemi, sun, sun.target);
@@ -39,12 +43,29 @@ async function boot() {
   function loadZone(z) { if (cur === z) return; cur = z; const th = world.build(z); hemi.color.set(th.hemi[0]); hemi.groundColor.set(th.hemi[1]); hemi.intensity = th.hemi[2]; sun.color.set(th.sun[0]); sun.intensity = th.sun[1]; sunDir.set(...th.sun[2]); document.querySelector('meta[name=theme-color]').content = th.sky; document.body.style.background = th.sky; }
   const SHOW = [['cafe', 2], ['gym', 1], ['bank', 1], ['casino', 2]];
   function show() { const d = save.d; game.zone = d.sel; game.showcase([...SHOW, ...d.biz.slice(-3).map(k => [k, 1])]); game.face = 0.5; }
+  function go(z) { audio.init(); ui.screen('game'); ui.shownCash = ui.latAt = 0; if (save.d.runs < 2) ui.hint(); audio.music(1, z); mode = 'game'; snap = true; hudH = 0; count('juega'); }
   const app = {
-    play(z) { audio.init(); z = Math.min(z, save.d.zone); save.d.sel = z; loadZone(z); game.start(z); ui.boss(false); ui.screen('game'); ui.shownCash = ui.latAt = 0; if (save.d.runs < 2) ui.hint(); audio.music(1, z); mode = 'game'; snap = true; },
-    menu(open = false) { mode = 'menu'; turn = turnV = 0; ui.open = open; loadZone(save.d.sel); show(); ui.menu(); ui.screen('menu'); audio.music(0, save.d.sel); snap = true; },
+    play(z) { z = Math.min(z, save.d.zone); save.d.sel = z; loadZone(z); game.start(z); ui.boss(false); go(z); },
+    // Siempre en el mismo barrio y con lo mismo para todos: así los metros se pueden comparar
+    inf() { loadZone(0); game.start(0, { reto, best: save.d.inf }); ui.boss(false); ui.goal(); go(0); count('infinita'); },
+    thumbs() { const r = thumbs(renderer); quality(); return r; },
+    poster(p, m) { return poster(shot(p), m, document.querySelector('header .logo')); },
+    menu(open = false) { mode = 'menu'; game.input.m = 0; turn = turnV = 0; ui.open = open; loadZone(save.d.sel); show(); ui.menu(); ui.screen('menu'); audio.music(0, save.d.sel); snap = true; },
     zone(z) { loadZone(z); show(); audio.music(0, z); },
     refresh(type, k) { if (type === 'car' || type === 'use' || type === 'biz') show(); game.applyUpgrades(); fx.burst(0, 4, 3, 24, ['#ffd21f', '#ff3b30', '#ffffff'], 7, 0.24); },
   };
+
+  // Foto para compartir: la torre tal y como estaba en su mejor momento, sola en la plaza
+  function shot(p) {
+    const keep = [world.group, game.player, hemi, sun, sun.target], off = scene.children.filter(o => o.visible && !keep.includes(o)), g = new T.Group(), c = new T.PerspectiveCamera(30, PHOTO.w / PHOTO.h, 1, 260), tan = Math.tan(c.fov * Math.PI / 360), car = game.car.root, was = [game.player.position.clone(), game.player.rotation.clone(), game.car.tray.rotation.y, scene.fog.near, scene.fog.far, car.rotation.x];
+    p.f.forEach((f, i) => { const m = mesh(floorGeo(f.k, f.lvl)); if (i === p.f.length - 1) { const r = mesh(roofGeo(f.k), true, m.material); r.position.y = 0.95; m.add(r); } m.position.copy(f.p); m.quaternion.copy(f.q); g.add(m); }); scene.add(g); off.forEach(o => { o.visible = false; });
+    car.rotation.x = 0; game.player.position.set(p.x, 0, p.z); game.player.rotation.set(0, p.face, 0); game.car.tray.rotation.y = p.tray;
+    // encuadre: la torre entera entre los metros y el pie, algo a la derecha
+    const box = new T.Box3().setFromObject(g), H = box.max.y + 0.5, tilt = 0.24, a = 1 - 2 * (PHOTO.foot + 62) / PHOTO.h, b = 1 - 2 * 74 / PHOTO.h, d = Math.max(17, H / (tan * (a / (Math.cos(tilt) - a * tan * Math.sin(tilt)) + b / (Math.cos(tilt) + b * tan * Math.sin(tilt))))), y = a * d * tan / (Math.cos(tilt) - a * tan * Math.sin(tilt)), x = (box.min.x + box.max.x) / 2 - 0.4 * d * tan * c.aspect;
+    c.position.set(x, y + Math.sin(tilt) * d, p.z + Math.cos(tilt) * d); c.lookAt(x, y, p.z); scene.fog.near = d + 16; scene.fog.far = d + 92; renderer.setPixelRatio(1); renderer.setSize(PHOTO.w, PHOTO.h, false); renderer.render(scene, c);
+    const out = document.createElement('canvas'); out.width = PHOTO.w; out.height = PHOTO.h; out.getContext('2d').drawImage(renderer.domElement, 0, 0);
+    scene.remove(g); g.children.forEach(m => m.material.dispose()); off.forEach(o => { o.visible = true; }); game.player.position.copy(was[0]); game.player.rotation.copy(was[1]); game.car.tray.rotation.y = was[2]; scene.fog.near = was[3]; scene.fog.far = was[4]; car.rotation.x = was[5]; quality(); return out;
+  }
 
   /* ---- Menú: arrastrar gira al personaje con su torre; un toque sin arrastrar cierra el panel ---- */
   let turn = 0, turnV = 0, drag = null;   // giro (rad), velocidad y dedo que arrastra
@@ -67,6 +88,7 @@ async function boot() {
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) touch.addEventListener(t, e => { drop(e); up(e); });
   const KEY = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' };
   addEventListener('keydown', e => { const k = KEY[e.code]; if (k && mode === 'game') { keys.add(k); e.preventDefault(); } if ((e.code === 'Enter' || e.code === 'Space') && document.activeElement === document.body) { if (!$('menu').hidden) $('play').click(); else if (!$('end').hidden) $('again').click(); } }); addEventListener('keyup', e => keys.delete(KEY[e.code])); addEventListener('blur', () => { keys.clear(); if (pid !== null) up(); });
+  for (const ev of ['pointerup', 'touchend', 'keydown']) addEventListener(ev, () => { if (!document.hidden) audio.init(); }, { capture: true, passive: true });   // en la primera visita no se pulsa ningún botón antes de jugar
   addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('gesturestart', e => e.preventDefault());
   function keyboard(dt) { if (pid !== null) return; const x = keys.has('r') - keys.has('l'), z = keys.has('d') - keys.has('u'), n = Math.hypot(x, z); if (n) { kb = [x / n, z / n, Math.min(1, kb[2] + dt * 9)]; } else kb[2] = Math.max(0, kb[2] - dt * 12); if (n || kb[2] > 0 || game.input.k) game.input = { x: kb[0], z: kb[1], m: kb[2], k: true }; }
 
@@ -77,7 +99,7 @@ async function boot() {
   const cp = new T.Vector3(), look = new T.Vector3(); let D = 30, th = 0.87, aim = 0.1, yaw = 0, lx = 0, lz = 0, snap = true, shT = 0, frameM = null, hudH = 0;
   const WIDE = 13.8;   // metros de plaza que se ven a lo ancho con el móvil en vertical
   function camera(dt) {
-    const asp = W / Hh, tan = Math.tan(cam.fov * Math.PI / 360), menu = mode === 'menu' || game.state === 'idle', won = game.state === 'won' && !menu; let H = game.car.top + (game.n + game.incoming.length) * 0.95 + 1.2, tD, tT, a, b;
+    const asp = W / Hh, tan = Math.tan(cam.fov * Math.PI / 360), menu = mode === 'menu' || game.state === 'idle', won = game.state === 'won' && !menu; let H = game.car.top + (game.fallen || game.n + game.incoming.length) * 0.95 + 1.2, tD, tT, a, b;
     const land = asp > 1 && Hh <= 500; let ox = 0;
     if (menu) { // la torre se encuadra en el hueco que dejan el título y el panel
       tT = 0.42; if (asp > 1 && !land) { a = b = 0.7; if (innerWidth >= 900) ox = 0.3; } else { { const p = $('menu').querySelector('.panel').getBoundingClientRect(), t = document.querySelector('header').getBoundingClientRect().bottom, gap = p.top - 34 - t; if (land) frameM = [t, Hh - 14, p.width / W]; else if (gap > 110) frameM = [t, p.top - 34, 0]; else frameM ||= [Hh * 0.13, Hh * 0.6, 0]; } a = 2 * frameM[1] / Hh - 1; b = 1 - 2 * frameM[0] / Hh; ox = frameM[2]; }
@@ -101,10 +123,10 @@ async function boot() {
   let prev = 0, spinM = 0;
   function frame(now) { requestAnimationFrame(frame); const dt = Math.min((now - prev) / 1000 || 0.016, 0.1); prev = now; if (paused || document.hidden) return; if (mode === 'game') keyboard(dt); else { game.input = { x: 0, z: 0, m: 0 }; spin(dt); } game.update(dt); world.update(dt, game); camera(dt); renderer.render(scene, cam); if (mode === 'game') watch(dt); }
 
-  shared.uGlow.value = 0.5; ui.thumbs = thumbs(renderer); size(); loadZone(save.d.sel); show(); ui.bind(app); app.menu();
+  shared.uGlow.value = 0.5; size(); ui.bind(app); if (reto) { app.inf(); game.wait = true; } else if (!save.d.runs) { app.play(0); game.wait = true; } else app.menu();   // quien llega por primera vez, o por un reto, empieza jugando
   // Precalienta los materiales para que no haya tirones al aparecer cada enemigo
   for (const o of [game.pool, game.items]) for (const k in o) { o[k].visible = true; o[k].count = 1; } camera(0.016); renderer.compile(scene, cam); renderer.render(scene, cam);
   $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 380); requestAnimationFrame(t => { prev = t; frame(t); });
   if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__dev = { cfg, game, world, app, save, ui, renderer, scene, cam, camera, pause: v => { paused = v; }, audio };
 }
-boot().catch(e => { console.error(e); $('loadT').textContent = 'No se pudo iniciar el juego. Recarga la página para volver a intentarlo.'; });
+boot().catch(e => { console.error(e); $('loadT').textContent = t('No se pudo iniciar el juego. Recarga la página para volver a intentarlo.'); });

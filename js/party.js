@@ -3,6 +3,7 @@ import * as T from '../lib/three.module.min.js';
 import { mesh, rnd, pick, clamp } from './gfx.js';
 import { crownGeo } from './models.js';
 import { audio } from './audio.js';
+import { t as tr } from './text.js';
 
 const PI = Math.PI, COL = ['#ff3b30', '#ffd21f', '#27e0d0', '#ff5ad0', '#ffffff'], T0 = 1.25, CROWN = 0.5;
 
@@ -21,7 +22,7 @@ export class Party {
     g.fx.boom(e.x, 1, e.z, 5, '#ffd21f'); g.fx.ring(e.x, e.z, 13, '#ffd21f', 0.9); g.fx.ring(e.x, e.z, 8, '#ffffff', 0.6); audio.play('boom'); audio.play('win'); audio.music(3);
     for (const o of g.enemies) if (!o.dead) { o.hp = 0; g.kill(o, { dx: o.x - e.x, dz: o.z - e.z, k: 10 }); } g.shots = g.shots.filter(s => !s.foe);
     for (const f of g.loose) if (f.fly === undefined) { f.fly = 0; f.y = f.m.position.y; f.m.material.userData.u.uFlash.value = 0; g.stats.saved++; }   // nadie pierde un piso por ganar
-    g.sim.calm = true; g.ui.boss(false); g.ui.hush(); g.ui.shout('¡VICTORIA!', 'win');
+    g.sim.calm = true; g.ui.boss(false); g.ui.hush(); g.ui.shout(tr('¡VICTORIA!'), 'win');
   }
   skip() { if (this.g.endT > 1) this.end = Math.min(this.end, this.g.endT); }
   hop() { const t = this.g.endT; return t < T0 ? 0 : Math.abs(Math.sin((t - T0) * 6.2)) * 0.42; }
@@ -33,7 +34,7 @@ export class Party {
     if (t > t1) {
       const q = clamp((t - t1) / CROWN, 0, 1), p = g.tip(), c = this.crown; c.visible = true; c.position.set(p[0], p[1] + 13 * (1 - q * q), p[2]); if (n) c.quaternion.copy(f[n - 1].m.quaternion); else c.rotation.set(0, t * 2, 0);
       const k = clamp((t - t1 - CROWN) / 0.3, 0, 1), sq = q >= 1 ? Math.sin(k * PI) * 0.28 : 0; c.scale.set(1.3 + sq * 0.6, 1.3 - sq, 1.3 + sq * 0.6);
-      if (q >= 1 && !this.landed) { this.landed = true; this.end = Math.min(this.end, t + 2.3); g.shake = 0.55; g.stop = 0.05; audio.play('land'); audio.play('crown'); g.fx.ring(g.x, g.z, 9, '#ffd21f', 0.7); g.fx.sparks(p[0], p[1] + 0.3, p[2], 26, '#ffe27a', 11, 0.2); g.fx.smoke(p[0], p[1] + 0.2, p[2], 8, '#ffffff', 4, 0.6); f.forEach((o, i) => { o.sq = 0.26; o.sqD = (n - 1 - i) * 0.025; }); g.ui.banner(`Nivel ${g.zone + 1} superado`, '', 'win'); try { navigator.vibrate?.([40, 40, 40, 40, 140]); } catch { /* no disponible */ } }
+      if (q >= 1 && !this.landed) { this.landed = true; this.end = Math.min(this.end, t + 2.3); g.shake = 0.55; g.stop = 0.05; audio.play('land'); audio.play('crown'); g.fx.ring(g.x, g.z, 9, '#ffd21f', 0.7); g.fx.sparks(p[0], p[1] + 0.3, p[2], 26, '#ffe27a', 11, 0.2); g.fx.smoke(p[0], p[1] + 0.2, p[2], 8, '#ffffff', 4, 0.6); f.forEach((o, i) => { o.sq = 0.26; o.sqD = (n - 1 - i) * 0.025; }); g.ui.banner(tr('Nivel {} superado', g.zone + 1), '', 'win'); try { navigator.vibrate?.([40, 40, 40, 40, 140]); } catch { /* no disponible */ } }
     }
     // fuegos artificiales: suben con estela y estallan alrededor de la torre
     const top = g.car.top + n * 0.95; if (t > 0.9 && (this.fwT -= rdt) <= 0) { this.fwT = this.landed ? 0.2 : 0.36; const a = rnd(PI, PI * 2), d = rnd(3.5, 9); this.fw.push({ x: g.x + Math.cos(a) * d, z: g.z + Math.sin(a) * d - 1, y: 0.5, h: rnd(top * 0.6, top + 4) + 1.5, c: pick(COL) }); }

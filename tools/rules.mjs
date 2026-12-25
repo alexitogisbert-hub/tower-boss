@@ -1,7 +1,7 @@
 // Comprueba una a una las reglas de niveles, negocios y mejoras. node tools/rules.mjs
 import { createRequire } from 'module'; const { chromium } = createRequire('/')('playwright');
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); const p = await b.newPage({ viewport: { width: 195, height: 422 } }); let bad = 0; p.on('pageerror', e => { bad++; console.log('ERR', e.stack.slice(0, 500)); });
-await p.goto('http://localhost:8123/index.html'); await p.waitForFunction(() => window.__dev);
+await p.goto('http://localhost:8123/index.html?lang=es'); await p.waitForFunction(() => window.__dev);
 const out = await p.evaluate(() => {
   const { game: g, save, cfg, ui } = __dev, R = []; __dev.pause(true); const ok = (n, c, x = '') => R.push([!!c, n, x]);
   const go = (z, lvl = {}, mast = {}) => { save.d.lvl = lvl; save.d.mast = mast; g.start(z); g.direct = () => {}; g.enemies = []; g.world.rocks.length = 0; g.pads.forEach(q => q.dead = true); g.x = g.z = 0; g.input = { x: 0, z: 0, m: 0 }; }, step = (s, f) => { for (let i = 0; i < s * 60; i++) { f?.(); g.update(1 / 60); } };

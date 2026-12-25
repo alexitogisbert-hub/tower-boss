@@ -1,14 +1,17 @@
 // Interfaz DOM: marcador, menú, mejoras y resultado.
-import { FLOORS, UPGRADES, MASTER, CARRIERS, BOSS_AT, upCost, masterCost, news } from './config.js';
+import { FLOORS, UPGRADES, MASTER, CARRIERS, BOSS_AT, INF, upCost, masterCost, news } from './config.js';
 import { THEMES } from './world.js';
 import { money } from './game.js';
 import { audio } from './audio.js';
+import { t, num } from './text.js';
+import { count } from './count.js';
+import { Sharer } from './share.js';
 
 const $ = id => document.getElementById(id);
 const again = (el, cls) => { el.className = cls || ''; void el.offsetWidth; el.classList.add('on'); };
 
 // Móvil: el menú es una portada con panel desplegable. Ordenador: panel lateral siempre abierto.
-const PHONE = matchMedia('(max-width: 899px), (max-height: 500px)');
+const PHONE = matchMedia('(max-width: 899px), (max-height: 500px)'), MOUSE = matchMedia('(hover: hover) and (pointer: fine)');
 
 // Animaciones de la interfaz: cortas, de una sola vez y apagadas si el sistema pide menos movimiento.
 const CALM = matchMedia('(prefers-reduced-motion: reduce)'), SPRING = 'cubic-bezier(.2,1.35,.4,1)', PAPER = ['#ff3b30', '#ffcf1f', '#27cbb8', '#ffffff'];
@@ -24,23 +27,25 @@ function sparks(el, n = 12, far = 1) {
 function rise(el, text, dy = -34, side = 0) { if (CALM.matches || !el) return; const s = fly('rise', el.getBoundingClientRect(), text); if (side) s.style.left = el.getBoundingClientRect().left + side + 'px'; anim(s, [{ transform: 'translate(-50%,-50%) scale(.5)', opacity: 0 }, { transform: `translate(-50%,calc(-50% + ${dy * 0.5}px)) scale(1.12)`, opacity: 1, offset: 0.25 }, { transform: `translate(-50%,calc(-50% + ${dy * 0.8}px))`, opacity: 1, offset: 0.7 }, { transform: `translate(-50%,calc(-50% + ${dy}px))`, opacity: 0 }], 850).onfinish = () => s.remove(); }
 
 // La frase de la derrota cuenta lo que ha pasado de verdad
-const epitaph = r => { const s = r.stats; return s.how === 'piedra' ? 'Por una piedra. Una piedra así de pequeña.' : s.how === 'jefe' ? (r.zone >= 8 ? 'Entre los dos se han quedado con el solar.' : `${THEMES[r.zone % 3].boss} se queda con el solar.`) : s.max < 3 ? 'No dio tiempo ni a colgar el cartel.' : s.lost > 3 ? `Se te cayeron ${s.lost} pisos por el camino.` : s.max > 9 ? `${s.max} pisos llegaste a llevar. Qué lástima.` : 'La torre, al suelo. Mañana se abre otra vez.'; };
+const epitaph = r => { const s = r.stats; return s.how === 'piedra' ? t('Por una piedra. Una piedra así de pequeña.') : s.how === 'jefe' ? (r.zone >= 8 ? t('Entre los dos se han quedado con el solar.') : t('{} se queda con el solar.', t(THEMES[r.zone % 3].boss))) : s.max < 3 ? t('No dio tiempo ni a colgar el cartel.') : s.lost > 3 ? t('Se te cayeron {} pisos por el camino.', s.lost) : s.max > 9 ? t('{} pisos llegaste a llevar. Qué lástima.', s.max) : t('La torre, al suelo. Mañana se abre otra vez.'); };
 
 export class UI {
-  constructor(save) { this.save = save; this.tab = 'up'; this.open = false; this.last = {}; this.shownCash = 0; }
+  constructor(save) { this.save = save; this.tab = 'up'; this.open = false; this.last = {}; this.shownCash = 0; this.sharer = new Sharer(); }
   bind(app) {
     this.app = app; const d = this.save.d;
     $('play').onclick = () => { audio.play('tap'); this.wipe(() => app.play(this.save.d.sel)); };
+    $('inf').onclick = $('toInf').onclick = () => { audio.play('tap'); this.skip(); this.wipe(() => app.inf()); };
+    $('share').onclick = async () => { audio.play('tap'); count('comparte'); const how = await this.sharer.send(); if (how === 'copied') { $('shareT').textContent = t('Enlace copiado'); clearTimeout(this.ctS); this.ctS = setTimeout(() => $('shareT').textContent = this.shareL, 2200); } };
     $('zPrev').onclick = () => this.pickZone(-1); $('zNext').onclick = () => this.pickZone(1);
     $('snd').onclick = () => { this.save.d.mute = !this.save.d.mute; audio.set(!this.save.d.mute); this.sound(); this.save.write(); };
-    $('tabs').onclick = e => { const t = e.target.closest('button')?.dataset.t; if (t) { this.open = !(PHONE.matches && this.open && t === this.tab); this.tab = t; audio.play('tap'); this.menu(); } };
+    $('tabs').onclick = e => { const k = e.target.closest('button')?.dataset.t; if (k) { this.open = !(PHONE.matches && this.open && k === this.tab); this.tab = k; audio.play('tap'); this.menu(); } };
     $('shut').onclick = () => this.shut(); PHONE.addEventListener('change', () => this.menu());
     $('cards').onclick = e => { const b = e.target.closest('[data-buy]'); if (b) this.buy(b.dataset.buy, b.dataset.k, b); };
     document.addEventListener('click', e => { const b = e.target.closest?.('button'); if (b?.isConnected && !b.dataset.buy) boing(b); }); document.addEventListener('touchstart', () => {}, { passive: true });
-    $('again').onclick = () => { audio.play('tap'); this.skip(); this.wipe(() => app.play(this.nextZone)); }; $('toMenu').onclick = () => { audio.play('tap'); this.skip(); this.wipe(() => { this.tab = 'up'; app.menu(true); }); };
+    $('again').onclick = () => { audio.play('tap'); this.skip(); count('repite'); this.wipe(() => this.wasInf ? app.inf() : app.play(this.nextZone)); }; $('toMenu').onclick = () => { audio.play('tap'); this.skip(); this.wipe(() => { this.tab = 'up'; app.menu(!this.wasInf); }); };
     this.sound(); audio.set(!d.mute);
   }
-  sound() { $('snd').querySelector('use').setAttribute('href', this.save.d.mute ? '#i-off' : '#i-on'); $('snd').setAttribute('aria-label', this.save.d.mute ? 'Activar sonido' : 'Silenciar'); }
+  sound() { $('snd').querySelector('use').setAttribute('href', this.save.d.mute ? '#i-off' : '#i-on'); $('snd').setAttribute('aria-label', t(this.save.d.mute ? 'Activar sonido' : 'Silenciar')); }
   screen(s) { clearTimeout(this.bt); if (s !== 'game') for (const i of ['banner', 'shout']) $(i).className = ''; $('vig').style.opacity = 0; this.vig = 0; $('menu').hidden = s !== 'menu'; $('hud').hidden = s !== 'game'; $('end').hidden = s !== 'end'; if (s !== 'game') { $('stick').hidden = true; $('hint').hidden = true; } }
   pickZone(k) { const d = this.save.d, z = d.sel + k; if (z < 0 || z > d.zone) return; d.sel = z; this.save.write(); audio.play('tap'); this.menu(); this.app.zone(z); anim($('zName').parentNode, [{ transform: `translateX(${k * 34}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: SPRING }); }
 
@@ -52,18 +57,22 @@ export class UI {
   shut() { if (this.open && PHONE.matches) { this.open = false; audio.play('tap'); this.menu(); } }
 
   /* ---- Menú y mejoras ---- */
-  ups() { const d = this.save.d; return Object.keys(UPGRADES).filter(k => (d.lvl[k] || 0) < UPGRADES[k].max).map(k => upCost(k, d.lvl[k] || 0)); }
+  // Las mejoras salen poco a poco: tres al empezar y el resto al superar niveles. Lo ya comprado se ve siempre
+  shown(k) { const d = this.save.d; return (UPGRADES[k].from || 0) <= d.zone || d.lvl[k] > 0; }
+  ups() { const d = this.save.d; return Object.keys(UPGRADES).filter(k => this.shown(k) && (d.lvl[k] || 0) < UPGRADES[k].max).map(k => upCost(k, d.lvl[k] || 0)); }
   bizs() { const d = this.save.d; return Object.keys(FLOORS).filter(k => (d.mast[k] || 0) < MASTER.max).map(k => this.has(k) ? masterCost(k, d.mast[k] || 0) : FLOORS[k].unlock); }
   has(k) { return !FLOORS[k].unlock || this.save.d.biz.includes(k); }
-  afford(t) { const d = this.save.d, cost = t === 'up' ? this.ups() : t === 'biz' ? this.bizs() : Object.keys(CARRIERS).filter(k => !d.owned.includes(k)).map(k => CARRIERS[k].cost); return cost.some(c => c <= d.capital); }
+  afford(tab) { const d = this.save.d, cost = tab === 'up' ? this.ups() : tab === 'biz' ? this.bizs() : Object.keys(CARRIERS).filter(k => !d.owned.includes(k)).map(k => CARRIERS[k].cost); return cost.some(c => c <= d.capital); }
   menu() {
-    const d = this.save.d, z = d.sel, open = this.open || !PHONE.matches, seen = !$('menu').hidden, panel = $('menu').querySelector('.panel'), y0 = panel.getBoundingClientRect().top, was = $('menu').classList.contains('open'), fresh = seen && open && (!was || this.shownTab !== this.tab); cancelAnimationFrame(this.rolling); $('menu').classList.toggle('open', open); $('capital').textContent = money(d.capital); $('zName').textContent = 'Nivel ' + (z + 1); $('zBest').textContent = d.best[z] ? 'Récord ' + money(d.best[z]) : news(z); $('zPrev').disabled = z === 0; $('zNext').disabled = z >= d.zone;
+    const d = this.save.d, z = d.sel, open = this.open || !PHONE.matches, seen = !$('menu').hidden, panel = $('menu').querySelector('.panel'), y0 = panel.getBoundingClientRect().top, was = $('menu').classList.contains('open'), fresh = seen && open && (!was || this.shownTab !== this.tab); cancelAnimationFrame(this.rolling); $('menu').classList.toggle('open', open); $('capital').textContent = money(d.capital); $('zName').textContent = t('Nivel {}', z + 1); $('zBest').textContent = d.best[z] ? t('Récord {}', money(d.best[z])) : t(news(z)); $('infBest').textContent = d.inf ? t('Récord {} m', d.inf) : t('Sin tope de pisos'); $('zPrev').disabled = z === 0; $('zNext').disabled = z >= d.zone;
     for (const b of $('tabs').children) { const on = open && b.dataset.t === this.tab; b.classList.toggle('on', on); b.setAttribute('aria-expanded', on); b.classList.toggle('dot', !on && this.afford(b.dataset.t)); }
-    const btn = (type, k, cost, label = '') => `<button class="buy${cost > d.capital ? ' no' : ''}${label === 'Abrir' ? ' new' : ''}" data-buy="${type}" data-k="${k}">${label && `<small>${label}</small>`}${money(cost)}</button>`, tag = t => `<span class="buy eq">${t}</span>`;
+    const btn = (type, k, cost, label = '') => `<button class="buy${cost > d.capital ? ' no' : ''}${label === 'Abrir' ? ' new' : ''}" data-buy="${type}" data-k="${k}">${label && `<small>${t(label)}</small>`}${money(cost)}</button>`, tag = s => `<span class="buy eq">${t(s)}</span>`;
     const row = (k, icon, name, lvl, text, action, cls = '') => `<div class="card ${cls}" data-card="${k}">${icon}<div><b>${name}${lvl ? ` <i>${lvl}</i>` : ''}</b><p>${text}</p></div>${action}</div>`; let h = '';
-    if (this.tab === 'up') for (const k in UPGRADES) { const u = UPGRADES[k], l = d.lvl[k] || 0; h += row(k, `<svg class="ic"><use href="#u-${k}"/></svg>`, u.name, `${l}/${u.max}`, u.desc + (l && u.fmt ? `: <em>${u.fmt(l)}</em>` : ''), l >= u.max ? tag('Máximo') : btn('up', k, upCost(k, l))); }
-    if (this.tab === 'biz') for (const k in FLOORS) { const f = FLOORS[k], l = d.mast[k] || 0, own = this.has(k); h += row(k, `<img class="ic" alt="" src="${this.thumbs?.[k] || ''}">`, f.name, own ? `${l}/${MASTER.max}` : '', own && l ? `${f.desc} <em>+${Math.round(l * MASTER.per * 100)} %</em>` : f.desc, !own ? btn('biz', k, f.unlock, 'Abrir') : l >= MASTER.max ? tag('Máximo') : btn('mast', k, masterCost(k, l), 'Subir'), own ? '' : 'lock'); }
-    if (this.tab === 'car') for (const k in CARRIERS) { const c = CARRIERS[k]; h += row(k, `<img class="ic" alt="" src="${this.thumbs?.[k] || ''}">`, c.name, `Hasta ${c.cap} pisos`, c.desc, d.carrier === k ? tag('En uso') : d.owned.includes(k) ? `<button class="buy" data-buy="use" data-k="${k}">Usar</button>` : btn('car', k, c.cost)); }
+    if (this.tab === 'up') for (const k in UPGRADES) { if (!this.shown(k)) continue; const u = UPGRADES[k], l = d.lvl[k] || 0; h += row(k, `<svg class="ic"><use href="#u-${k}"/></svg>`, u.name, `${l}/${u.max}`, u.desc + (l && u.fmt ? `: <em>${num(u.fmt(l))}</em>` : ''), l >= u.max ? tag('Máximo') : btn('up', k, upCost(k, l))); }
+    if (this.tab === 'up' && Object.keys(UPGRADES).some(k => !this.shown(k))) h += `<p class="more"><svg><use href="#i-lock"/></svg>${t('Supera el nivel {} y salen más mejoras', d.zone + 1)}</p>`;
+    if (this.tab !== 'up') this.thumbs ||= this.app.thumbs();
+    if (this.tab === 'biz') for (const k in FLOORS) { const f = FLOORS[k], l = d.mast[k] || 0, own = this.has(k); h += row(k, `<img class="ic" alt="" src="${this.thumbs?.[k] || ''}">`, f.name, own ? `${l}/${MASTER.max}` : '', own && l ? `${f.desc} <em>${num(`+${Math.round(l * MASTER.per * 100)} %`)}</em>` : f.desc, !own ? btn('biz', k, f.unlock, 'Abrir') : l >= MASTER.max ? tag('Máximo') : btn('mast', k, masterCost(k, l), 'Subir'), own ? '' : 'lock'); }
+    if (this.tab === 'car') for (const k in CARRIERS) { const c = CARRIERS[k]; h += row(k, `<img class="ic" alt="" src="${this.thumbs?.[k] || ''}">`, c.name, t('Hasta {} pisos', c.cap), c.desc, d.carrier === k ? tag('En uso') : d.owned.includes(k) ? `<button class="buy" data-buy="use" data-k="${k}">${t('Usar')}</button>` : btn('car', k, c.cost)); }
     const box = $('cards'); box.className = this.tab; const y = this.shownTab === this.tab ? box.scrollTop : 0; box.innerHTML = h; box.scrollTop = y; this.shownTab = this.tab;
     if (seen && was !== open) { const dy = y0 - panel.getBoundingClientRect().top; if (dy) anim(panel, [{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.2,1.15,.35,1)' }); }
     if (fresh) { [...box.children].slice(0, 9).forEach((c, i) => anim(c, [{ transform: 'translateY(22px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, delay: 40 + i * 32, easing: SPRING, fill: 'backwards' })); pop($('tabs').querySelector('.on svg'), 1.45, -14); }
@@ -78,8 +87,8 @@ export class UI {
   cheer(type, k, cost) {
     const c = $('cards').querySelector(`[data-card="${k}"]`), ic = c?.querySelector('.ic'), open = type === 'biz' || type === 'car', now = this.save.d.capital; if (!c) return;
     anim(c, [{ backgroundColor: '#ffcf1f' }, { backgroundColor: 'rgba(255,207,31,0)' }], 620); pop(ic, open ? 1.75 : 1.45, open ? 22 : -14); boing(c.querySelector('.buy')); pop(c.querySelector('b i'), 1.7); pop(c.querySelector('em'), 1.25); if (type === 'use') return;
-    sparks(ic, open ? 22 : 12, open ? 1.45 : 1); if (open) rise(c, type === 'biz' ? '¡Abierto!' : '¡Tuyo!', -40); else rise(ic, '+1', -44); const t = document.createRange(); t.selectNodeContents($('capital')); rise($('capital'), '-' + money(cost), 16, t.getBoundingClientRect().width + 52); boing($('capital'));
-    if (CALM.matches) return; const t0 = performance.now(), roll = t => { const q = Math.min(1, Math.max(0, t - t0) / 420); $('capital').textContent = money(now + cost * (1 - q) ** 3); if (q < 1) this.rolling = requestAnimationFrame(roll); }; cancelAnimationFrame(this.rolling); roll(t0);
+    sparks(ic, open ? 22 : 12, open ? 1.45 : 1); if (open) rise(c, t(type === 'biz' ? '¡Abierto!' : '¡Tuyo!'), -40); else rise(ic, '+1', -44); const cr = document.createRange(); cr.selectNodeContents($('capital')); rise($('capital'), '-' + money(cost), 16, cr.getBoundingClientRect().width + 52); boing($('capital'));
+    if (CALM.matches) return; const t0 = performance.now(), roll = now2 => { const q = Math.min(1, Math.max(0, now2 - t0) / 420); $('capital').textContent = money(now + cost * (1 - q) ** 3); if (q < 1) this.rolling = requestAnimationFrame(roll); }; cancelAnimationFrame(this.rolling); roll(t0);
   }
 
   /* ---- Marcador ---- */
@@ -87,37 +96,48 @@ export class UI {
   width(id, v) { v = Math.round(v * 200) / 2; if (this.last[id] !== v) { this.last[id] = v; $(id).style.width = v + '%'; } }
   hud(g) {
     const c = Math.floor(g.cash); if (this.set('cash', money(c)) && c > this.shownCash) { const e = $('cash'); e.classList.add('up'); clearTimeout(this.ct); this.ct = setTimeout(() => e.classList.remove('up'), 90); } this.shownCash = c;
-    this.set('val', money(g.value)); if (this.set('flo', `${g.n}/${g.cap}`)) { if (g.n > (this.shownN || 0)) pop($('flo').parentNode, 1.28); this.shownN = g.n; } this.width('hpFill', g.hp / g.maxHp); this.width('trackFill', Math.min(1, g.t / BOSS_AT)); const low = g.hp < g.maxHp * 0.35; if (low !== this.low) { this.low = low; document.querySelector('.hp').classList.toggle('low', low); }
+    this.set('val', g.inf ? (g.state === 'dead' ? g.metres : g.n * INF.floor) + ' m' : money(g.value)); if (g.inf) { this.width('goalFill', Math.min(1, g.n * INF.floor / g.goal.at)); this.set('goalT', t(g.goal.kind === 'reto' ? 'Reto: {} m' : g.goal.kind === 'best' ? 'Récord: {} m' : 'Siguiente: {} m', g.goal.at)); }
+    if (this.set('flo', g.inf ? g.n : `${g.n}/${g.cap}`)) { if (g.n > (this.shownN || 0)) pop($('flo').parentNode, 1.28); this.shownN = g.n; } this.width('hpFill', g.hp / g.maxHp); this.width('trackFill', Math.min(1, g.t / BOSS_AT)); const low = g.hp < g.maxHp * 0.35; if (low !== this.low) { this.low = low; document.querySelector('.hp').classList.toggle('low', low); }
     const vig = Math.max(g.hurtF * 0.8, low && g.state === 'play' ? 0.35 + 0.2 * Math.sin(g.clock * 6) : 0); if (Math.abs(vig - (this.vig || 0)) > 0.02) { this.vig = vig; $('vig').style.opacity = vig.toFixed(2); }
-    if (this.hintOn && (g.t > 9 || g.n > 0)) { this.hintOn = false; $('hint').hidden = true; } else if (this.hintOn && hypot(g) > 2 && !this.h2) { this.h2 = true; $('hintT').textContent = 'Golpea y pisa el círculo para construir'; $('hint').classList.add('top'); }
+    if (this.hintOn && (g.t > 9 || g.n > 0)) { this.hintOn = false; $('hint').hidden = true; } else if (this.hintOn && hypot(g) > 2 && !this.h2) { this.h2 = true; $('hintT').textContent = t('Golpea y pisa el círculo para construir'); $('hint').classList.add('top'); }
     if (!this.save.d.whip || this.latK) this.whipTip(g);
   }
   // Aviso del latigazo: sale con dos pisos, 14 s por partida, hasta que des el primero. El aro se llena con la carga
   whipTip(g) {
     const d = this.save.d; if (g.stats.whips && !d.whip) { d.whip = true; this.save.write(); }
     const can = !d.whip && g.state === 'play' && g.n > 1 && !g.boss; if (can) this.latAt ||= g.t; const on = can && (g.t - this.latAt < 14 || g.charged), go = on && g.charged, k = on ? go ? g.input.k ? 3 : 2 : 1 : 0;
-    if (k !== this.latK) { this.latK = k; $('lat').hidden = !k; $('lat').classList.toggle('ya', go); if (k) { $('latB').textContent = go ? '¡Ahora!' : 'Latigazo'; $('latT').textContent = go ? k > 2 ? 'Suelta las teclas' : 'Suelta el dedo' : 'Corre en círculo sin parar'; } if (go) pop($('lat').firstElementChild, 1.4); }
+    if (k !== this.latK) { this.latK = k; $('lat').hidden = !k; $('lat').classList.toggle('ya', go); if (k) { $('latB').textContent = t(go ? '¡Ahora!' : 'Latigazo'); $('latT').textContent = t(go ? k > 2 ? 'Suelta las teclas' : 'Suelta el dedo' : 'Corre en círculo sin parar'); } if (go) pop($('lat').firstElementChild, 1.4); }
     if (on) $('latR').style.strokeDashoffset = 100 - Math.round((g.chargeK || 0) * 100);
   }
-  hint() { this.hintOn = true; this.h2 = false; $('hint').hidden = false; $('hintT').textContent = 'Arrastra el dedo para correr'; $('hint').classList.remove('top'); }
+  hint() { this.hintOn = true; this.h2 = false; $('hint').hidden = false; $('hintT').textContent = t(MOUSE.matches ? 'Muévete con las flechas o arrastrando el ratón' : 'Arrastra el dedo para correr'); $('hint').classList.remove('top'); }
   // En el móvil avisos y gritos comparten la franja bajo el marcador: nunca tapan la torre ni se pisan
   banner(a, b, cls = '') { clearTimeout(this.bt); const w = PHONE.matches && cls !== 'win' ? (this.sh || 0) + 1250 - performance.now() : 0; if (w > 0) this.bt = setTimeout(() => this.put(a, b, cls), w); else this.put(a, b, cls); }
   put(a, b, cls) { const e = $('banner'); e.firstElementChild.textContent = a; e.lastElementChild.textContent = b || ''; e.lastElementChild.style.display = b ? '' : 'none'; again(e, cls); }
   hush() { clearTimeout(this.bt); $('banner').className = ''; }
-  shout(t, cls) { if (PHONE.matches) $('banner').className = ''; this.sh = performance.now(); const e = $('shout'); e.textContent = t; again(e, cls); }
-  boss(on, name) { $('bossBar').hidden = !on; $('track').hidden = on; if (on) { $('bossName').textContent = name; this.width('bossFill', 1); } }
+  shout(s, cls) { if (PHONE.matches) $('banner').className = ''; this.sh = performance.now(); const e = $('shout'); e.textContent = s; again(e, cls); }
+  boss(on, name) { $('bossBar').hidden = !on; $('track').hidden = on; $('goal').hidden = true; if (on) { $('bossName').textContent = name; this.width('bossFill', 1); } }
   bossHp(v) { this.width('bossFill', Math.max(0, v)); }
   hurt() { /* el destello rojo lo lleva hud() */ }
 
+  goal() { $('track').hidden = true; $('goal').hidden = false; }
+
   /* ---- Resultado ---- */
+  resultsInf({ m, reto, photo }) {
+    const d = this.save.d, old = d.inf || 0, rec = m > old, gain = m * INF.pay, won = reto && m > reto; d.capital += gain; d.earned += gain; d.runs++; if (rec) d.inf = m; this.save.write(); this.wasInf = true; count('termina');
+    $('end').classList.add('inf'); $('eTitle').textContent = won ? t('¡Reto superado!') : reto && m === reto ? t('¡Empate!') : reto ? t('Te han faltado {} m', reto - m) : rec ? t('¡Nuevo récord!') : old > m ? t('A {} m de tu récord', old - m) : m ? t('Igualas tu récord') : t('Hasta aquí llegó la torre');
+    $('eM').textContent = m + ' m'; $('eMsg').textContent = reto ? t('Reto: {} m', reto) : t('Tu récord: {} m', d.inf || 0); $('ePay').textContent = t('+{} de capital', money(gain)); this.shareL = t(won ? 'Devolver el reto' : 'Retar a un amigo'); $('shareT').textContent = this.shareL; $('again').textContent = t('Otra más'); $('toMenu').textContent = t('Menú');
+    let pic = null; if (photo) try { pic = this.app.poster(photo, m); } catch (e) { console.warn(e); } const c = $('ePhoto'); c.hidden = !pic; if (pic) c.getContext('2d').drawImage(pic, 0, 0, c.width, c.height); $('share').hidden = !m; if (m) this.sharer.ready(pic, m, won);
+    this.screen('end'); this.fin = null; if (rec || won) setTimeout(() => { if (!$('end').hidden) { pop($('eM'), 1.3, -5); sparks($('eM'), 22, 1.7); audio.play('win'); } }, 420);
+  }
   results(r) {
+    this.wasInf = false; $('end').classList.remove('inf'); $('toMenu').textContent = t('Mejoras'); count('termina');
     const d = this.save.d, gain = Math.round(r.value * r.keep), rec = r.win && gain > (d.best[r.zone] || 0);
     d.capital += gain; d.earned += gain; d.runs++; if (rec) d.best[r.zone] = gain; if (r.win && r.zone === d.zone) d.zone++; this.nextZone = r.win ? r.zone + 1 : r.zone; if (r.win) d.sel = Math.min(d.zone, r.zone + 1); this.save.write();
-    $('eTitle').textContent = r.win ? `¡Nivel ${r.zone + 1} superado!` : 'En bancarrota'; $('eValT').textContent = r.win ? 'Valor de tu torre' : 'Valor al caer'; $('eNext').hidden = !r.win; $('eNext').textContent = `Nivel ${r.zone + 2}: ${news(r.zone + 1).toLowerCase()}`; $('eKeepRow').hidden = r.win; $('eRec').hidden = true; $('again').textContent = r.win ? 'Siguiente nivel' : 'Otra más';
-    $('eStats').innerHTML = [['Pisos', r.stats.max], ['Perdidos', r.stats.lost], ['Salvados', r.stats.saved], ['Derribados', r.stats.kills]].map(([a, b]) => `<li><b>${b}</b>${a}</li>`).join('');
-    const st = $('eStack'); st.className = r.floors.length > 12 ? 'many' : ''; st.innerHTML = r.floors.length ? '' : `<p>${r.win ? 'Sin torre, pero con lo puesto. También vale.' : epitaph(r)}</p>`; $('eGain').textContent = '+$0'; $('eVal').textContent = '$0'; this.screen('end');
+    $('eTitle').textContent = r.win ? t('¡Nivel {} superado!', r.zone + 1) : t('En bancarrota'); $('eValT').textContent = t(r.win ? 'Valor de tu torre' : 'Valor al caer'); $('eNext').hidden = !r.win; $('eNext').textContent = t('Nivel {}: {}', r.zone + 2, t(news(r.zone + 1)).toLowerCase()); $('eKeepRow').hidden = r.win; $('eRec').hidden = true; $('again').textContent = t(r.win ? 'Siguiente nivel' : 'Otra más');
+    $('eStats').innerHTML = [['Pisos', r.stats.max], ['Perdidos', r.stats.lost], ['Salvados', r.stats.saved], ['Derribados', r.stats.kills]].map(([a, b]) => `<li><b>${b}</b>${t(a)}</li>`).join('');
+    const st = $('eStack'); st.className = r.floors.length > 12 ? 'many' : ''; st.innerHTML = r.floors.length ? '' : `<p>${r.win ? t('Sin torre, pero con lo puesto. También vale.') : epitaph(r)}</p>`; $('eGain').textContent = '+$0'; $('eVal').textContent = '$0'; this.screen('end');
     clearInterval(this.iv); const t0 = performance.now(); let shown = 0; this.fin = () => { clearInterval(this.iv); $('eVal').textContent = money(r.value); $('eGain').textContent = '+' + money(gain); $('eRec').hidden = !rec; this.fin = null; if (!$('end').hidden) { pop($('eGain'), 1.22); if (rec) { pop($('eRec'), 1.35, -6); sparks($('eGain'), 20, 1.7); } } };
-    this.iv = setInterval(() => { const t = (performance.now() - t0) / 1000, T = 1.5, q = Math.min(1, t / T), k = 1 - (1 - q) ** 3; while (shown < r.floors.length && shown < q * r.floors.length) { const f = r.floors[shown++], s = document.createElement('span'); s.style.background = f.k === 'gym' ? '#c79300' : FLOORS[f.k].color; s.textContent = money(f.value); st.append(s); audio.play('cash'); } $('eVal').textContent = money(r.value * k); $('eGain').textContent = '+' + money(gain * k); if (q >= 1) this.fin?.(); }, 40);
+    this.iv = setInterval(() => { const T = 1.5, q = Math.min(1, (performance.now() - t0) / 1000 / T), k = 1 - (1 - q) ** 3; while (shown < r.floors.length && shown < q * r.floors.length) { const f = r.floors[shown++], s = document.createElement('span'); s.style.background = f.k === 'gym' ? '#c79300' : FLOORS[f.k].color; s.textContent = money(f.value); st.append(s); audio.play('cash'); } $('eVal').textContent = money(r.value * k); $('eGain').textContent = '+' + money(gain * k); if (q >= 1) this.fin?.(); }, 40);
   }
   skip() { this.fin?.(); clearInterval(this.iv); }
 }

@@ -1,5 +1,6 @@
+.DS_Store
+.env*
+.vercel/
+dist/
 entrega/
 node_modules/
-.vercel/
-.env*
-.DS_Store

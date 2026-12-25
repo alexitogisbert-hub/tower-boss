@@ -37,7 +37,7 @@ const names = only ? only.split(',') : Object.keys(S);
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const q = [...names]; await Promise.all([0, 1, 2, 3].map(async () => { while (q.length) {
   const n = q.shift(), [z, w, h, js] = S[n], p = await b.newPage({ viewport: { width: w, height: h } }); p.on('pageerror', e => console.log(n, 'ERR', e.stack.slice(0, 500)));
-  await p.goto('http://localhost:8123/index.html'); await p.waitForFunction(() => window.__dev, null, { timeout: 60000 }); await p.addScriptTag({ url: 'tools/bot.js' });
+  await p.goto('http://localhost:8123/index.html?lang=es'); await p.waitForFunction(() => window.__dev, null, { timeout: 60000 }); await p.addScriptTag({ url: 'tools/bot.js' });
   const w8 = await p.evaluate(`(()=>{const d=__dev,g=d.game;d.pause(true);d.save.d.runs=9;d.save.d.zone=${z};d.save.d.sel=${z};d.app.play(${z});let wait=60;const bot=__bot(g,.8);const step=n=>{for(let i=0;i<n;i++)g.update(1/60)};const realtime=T=>{for(let t=0;t<T;t+=1/60){g.update(1/60);d.camera(1/60)}};const run=(z,n)=>{for(let i=0;i<n&&g.state!=='dead';i++){g.hp=Math.max(g.hp,60);bot(1/60);g.update(1/60)}};const tower=n=>{const K=['cafe','gym','bank','cafe','casino','cafe','tesla','bank','rocket','heli','cafe','gym','casino'];while(g.n<n){const f=g.makeFloor(K[g.n%K.length],1+(g.n*7%5>2)+(g.n%6==1),50*(g.n+1));g.pushFloor(f)}step(30)};${js};if(g.state!=='won')for(let i=0;i<70;i++)d.camera(1/20);d.renderer.render(d.scene,d.cam);return wait})()`);
   await p.waitForTimeout(w8); await p.screenshot({ path: `${dir}/${n}.png` }); await p.close(); } }));
 await b.close();

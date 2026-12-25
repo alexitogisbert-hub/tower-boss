@@ -1,9 +1,13 @@
 # Tower Boss
 
-Juego web 3D para móvil. Sin compilación: `index.html`, `css/`, `js/`, `img/` y `lib/` (Three.js r180).
+Juego web 3D para móvil: `index.html`, `css/`, `js/`, `fonts/`, `img/` y `lib/` (Three.js r180). En local funciona tal cual, sin compilar. Al subirlo, Vercel ejecuta `build.mjs`, que lo junta en pocos archivos dentro de `dist/`.
 
 - Probar en local: `python3 -m http.server 8123` y abrir `http://localhost:8123`
 - Equilibrio (precios, vida, jefes, mejoras, qué trae cada nivel): `js/config.js`
+- Torre infinita: números en `INF` (`js/config.js`), reglas en «Torre infinita» de `js/game.js` · los niveles no la usan
+- Compartir: foto y enlace de reto (`?reto=84`) en `js/share.js`, encuadre de la foto en `shot()` de `js/main.js`
+- Inglés: `js/text.js` (`?lang=en` o `?lang=es` para probar). Lo que falte por traducir lo avisa `node tools/viral.mjs`
+- Contadores anónimos: `js/count.js`. Hay que activar Web Analytics en el panel de Vercel; cada paso sale como una página: `/juega`, `/infinita`, `/termina`, `/repite`, `/comparte`, `/reto`
 - Viento y cajas fuertes: `js/hazards.js` · celebración al ganar: `js/party.js` · logo: modelo en `tools/logo/modelo.py` (Blender) y montaje en `tools/logo/icono.py`; original en `tools/logo/logo-1024.png` · imagen al compartir: `img/portada.jpg`
 - Escenario: `js/world.js` · rótulos y vallas: `js/signs.js` · tráfico y humo: `js/city.js` · balanceo de casas, árboles y banderas: `LIVE` en `js/gfx.js`
 - Física de la torre: `js/tower.js` · banco de pruebas: `node tools/physics.mjs`
@@ -12,3 +16,4 @@ Juego web 3D para móvil. Sin compilación: `index.html`, `css/`, `js/`, `img/` 
 - Partidas simuladas: `node tools/balance.mjs "$(cat tools/set.json)" 6`
 - Reglas de niveles, negocios y mejoras: `node tools/rules.mjs`
 - Progreso simulado de muchas partidas: `node tools/career.mjs 0.3,0.6,1 26`
+- Idioma, reto, foto, Torre infinita y mejoras que salen poco a poco: `node tools/viral.mjs`

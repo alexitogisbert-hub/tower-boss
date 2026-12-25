@@ -24,6 +24,7 @@ export class TowerSim {
   constructor() {
     this.f = [];            // pisos: {x,z,vx,vz,rx,rz,...}
     this.steel = 0;
+    this.taper = PHYS.taper;
     this.whip = null;       // latigazo en curso
     this.calm = false;      // al ganar la torre se endereza sola
     this.wind = null;       // ráfaga {x,z}: aceleración sobre la punta
@@ -88,7 +89,7 @@ export class TowerSim {
     let worst = 0, broke = -1;
     for (let i = 0; i < n; i++) {
       const f = this.f[i];
-      const L = L0 * (1 + PHYS.taper * (1 - (i + 1) / n));
+      const L = L0 * (1 + this.taper * (1 - (i + 1) / n));
       const r = env * 0.62 * (0.35 + 0.65 * (i + 1) / n);
       const tx = ca * r, tz = sa * r;
       let dx = f.x - px, dz = f.z - pz;

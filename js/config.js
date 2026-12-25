@@ -1,4 +1,5 @@
 // Todos los números de equilibrio del juego viven aquí.
+import { t } from './text.js';
 
 export const PLAYER = {
   speed: 7.4, accel: 30, turn: 34, brake: 24, weight: 0.007,   // weight: velocidad perdida por piso
@@ -36,18 +37,18 @@ export const FLOORS = {
 export const shortName = k => FLOORS[k].short || FLOORS[k].name;
 export const GYM_SPEED = 0.22, BANK_MULT = 0.25, CASINO_CRIT = 0.1, BASE_CRIT = 0.05;
 
-// Mejoras permanentes. 'per' es lo que suma cada nivel; 'fmt' cómo se enseña el total.
+// Mejoras permanentes. 'per' es lo que suma cada nivel; 'fmt' cómo se enseña el total; 'from', niveles que hay que superar para verla.
 export const UPGRADES = {
   steel:  { name: 'Cimientos',   max: 10, base: 300, growth: 1.75, per: 1,     desc: 'La torre aguanta más meneo' },
   power:  { name: 'Golpe',       max: 10, base: 300, growth: 1.7,  per: 0.12,  desc: 'Pegas más fuerte', fmt: l => `+${l * 12} %` },
   health: { name: 'Vida',        max: 10, base: 250, growth: 1.65, per: 10,    desc: 'Aguantas más golpes', fmt: l => `${100 + l * 10}` },
-  magnet: { name: 'Imán',        max: 10, base: 250, growth: 1.65, per: 0.62,  desc: 'Recoges desde más lejos', fmt: l => `+${l * 23} %` },
-  income: { name: 'Ingresos',    max: 10, base: 400, growth: 1.75, per: 0.05,  desc: 'Tus pisos ganan más', fmt: l => `+${l * 5} %` },
-  seed:   { name: 'Ahorros',     max: 10, base: 200, growth: 1.6,  per: 25,    desc: 'Empiezas con algo en el bolsillo', fmt: l => `+$${l * 25}` },
-  haggle: { name: 'Regateo',     max: 8,  base: 500, growth: 1.8,  per: 0.03,  desc: 'Te hacen precio en cada piso', fmt: l => `-${l * 3} %` },
-  speed:  { name: 'Velocidad',   max: 6,  base: 500, growth: 2,    per: 0.025, desc: 'Corres más rápido', fmt: l => `+${l * 2.5} %`.replace('.', ',') },
-  rescue: { name: 'Rescate',     max: 5,  base: 400, growth: 2.1,  per: 0.7,   desc: 'Más tiempo para recoger lo que se cae', fmt: l => `${(5 + l * 0.7).toFixed(1).replace('.', ',').replace(',0', '')} s` },
-  whip:   { name: 'Latigazo',    max: 8,  base: 300, growth: 1.7,  per: 0.2,   desc: 'La torre pega más al dar el latigazo', fmt: l => `+${l * 20} %` },
+  magnet: { name: 'Imán',        from: 1, max: 10, base: 250, growth: 1.65, per: 0.62,  desc: 'Recoges desde más lejos', fmt: l => `+${l * 23} %` },
+  income: { name: 'Ingresos',    from: 1, max: 10, base: 400, growth: 1.75, per: 0.05,  desc: 'Tus pisos ganan más', fmt: l => `+${l * 5} %` },
+  seed:   { name: 'Ahorros',     from: 2, max: 10, base: 200, growth: 1.6,  per: 25,    desc: 'Empiezas con algo en el bolsillo', fmt: l => `+$${l * 25}` },
+  haggle: { name: 'Regateo',     from: 2, max: 8,  base: 500, growth: 1.8,  per: 0.03,  desc: 'Te hacen precio en cada piso', fmt: l => `-${l * 3} %` },
+  speed:  { name: 'Velocidad',   from: 3, max: 6,  base: 500, growth: 2,    per: 0.025, desc: 'Corres más rápido', fmt: l => `+${l * 2.5} %`.replace('.', ',') },
+  rescue: { name: 'Rescate',     from: 3, max: 5,  base: 400, growth: 2.1,  per: 0.7,   desc: 'Más tiempo para recoger lo que se cae', fmt: l => `${(5 + l * 0.7).toFixed(1).replace('.', ',').replace(',0', '')} s` },
+  whip:   { name: 'Latigazo',    from: 2, max: 8,  base: 300, growth: 1.7,  per: 0.2,   desc: 'La torre pega más al dar el latigazo', fmt: l => `+${l * 20} %` },
 };
 export const upCost = (k, lvl) => Math.round(UPGRADES[k].base * UPGRADES[k].growth ** lvl / 10) * 10;
 // Nivel permanente de cada negocio: más dinero y más daño de ese piso en todas las partidas.
@@ -59,6 +60,20 @@ export const CARRIERS = {
   sumo: { name: 'Sumo',       cap: 20, cost: 15000,  desc: 'Desayuna dos veces. Se le nota.' },
   exo:  { name: 'Exoesqueleto', cap: 30, cost: 90000, desc: 'Ni suda ni pide aumento.' },
 };
+
+// Torre infinita: sin tope de pisos, sin jefe y sin mejoras. Todos juegan con lo mismo, para que los metros se puedan comparar.
+export const INF = {
+  floor: 3,                      // metros que cuenta cada piso
+  cash: 90,                      // dinero para arrancar: los tres primeros pisos salen seguidos
+  steel: 9, taper: -0.25,        // aguante de la torre (como Cimientos) y dónde parte: en negativo, por abajo
+  chain: 0.35,                   // lo tocado que tiene que ir un piso para que lo arrastre el de encima (0,7 en los niveles)
+  half: 0.5, from: 6,            // se acaba si cae de golpe esta parte de la torre, a partir de tantos pisos
+  loose: 3, dmg: 0.6,            // segundos para rescatar un piso y daño que recibes
+  up: 1.12, up2: 1.01,           // encarecimiento por piso: los ocho primeros y los demás
+  heat: 18, max: 14,             // cada cuántos segundos sube la dificultad un nivel, y hasta cuál
+  pay: 25, step: 30,             // capital por metro · metros entre marcas cuando no hay récord que batir
+};
+export const infPrice = n => INF.up ** Math.min(n, 8) * INF.up2 ** Math.max(0, n - 8);
 
 // kick: fuerza con que sacude la torre · at: altura del golpe (0 base, 1 punta)
 export const ENEMIES = {
@@ -86,3 +101,4 @@ export const NEWS = ['Don Fajardo quiere su parte', 'Llega la inspección', 'Mal
 export const news = z => NEWS[z] || 'Todo junto y sin descanso';
 // Cómo crece todo con el nivel (z desde 0). La vida sube más deprisa que las mejoras: hay que invertir para avanzar.
 export const zoneScale = z => ({ hp: 1 + 0.3 * z + 0.017 * z * z, cash: 1 + 0.2 * z, dmg: 1 + 0.11 * z, kick: 1 + 0.04 * z, price: 1 + 0.22 * z });
+for (const list of [FLOORS, UPGRADES, CARRIERS]) for (const o of Object.values(list)) for (const k of ['name', 'short', 'desc']) if (o[k]) o[k] = t(o[k]);

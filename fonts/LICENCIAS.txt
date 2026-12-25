@@ -1,0 +1,6 @@
+Fuentes de Google Fonts (subconjunto latino), servidas desde aquí para no depender de otra web.
+bungee.woff2   Bungee            SIL Open Font License 1.1   https://fonts.google.com/specimen/Bungee
+rubik.woff2    Rubik             SIL Open Font License 1.1   https://fonts.google.com/specimen/Rubik
+slab.woff2     Alfa Slab One     SIL Open Font License 1.1   https://fonts.google.com/specimen/Alfa+Slab+One
+marker.woff2   Permanent Marker  Apache License 2.0          https://fonts.google.com/specimen/Permanent+Marker
+cursiva.woff2  Yellowtail        Apache License 2.0          https://fonts.google.com/specimen/Yellowtail

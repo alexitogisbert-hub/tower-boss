@@ -3,6 +3,7 @@ import { WIND_AT, SAFES_AT } from './config.js';
 import { rnd, clamp } from './gfx.js';
 import { R } from './world.js';
 import { audio } from './audio.js';
+import { t } from './text.js';
 
 const PI = Math.PI, WARN = 1.3, BLOW = 2.1, FALL = 0.42;   // segundos: aviso y duración de la ráfaga, caída de la caja
 
@@ -11,7 +12,7 @@ export class Hazards {
   reset() { this.wind = null; this.windT = 13; this.safes = []; this.safeT = 10; if (this.g.sim) this.g.sim.wind = null; }
 
   update(dt) {
-    const g = this.g, z = g.zone;
+    const g = this.g, z = g.heat;
     if (g.state === 'play') {
       if (z >= WIND_AT && !this.wind && (this.windT -= dt) <= 0) this.gust();
       if (z >= SAFES_AT && (this.safeT -= dt) <= 0) { this.safeT = rnd(4.5, 7) - Math.min(2, (z - SAFES_AT) * 0.3); const n = z > SAFES_AT + 2 ? 2 : 1; for (let i = 0; i < n; i++) this.dropSafe(g.x + g.vx * 0.7 + rnd(-2.5, 2.5) * (i + 0.6), g.z + g.vz * 0.7 + rnd(-2.5, 2.5) * (i + 0.6)); }
@@ -21,8 +22,8 @@ export class Hazards {
 
   /* ---- Viento: avisa 1,3 s antes y empuja más cuanto más alto está el piso ---- */
   gust() {
-    const a = rnd(PI * 2), g = this.g; this.wind = { t: 0, dx: Math.cos(a), dz: Math.sin(a), k: 56 + Math.min(34, (g.zone - WIND_AT) * 4), acc: 0 };
-    this.windT = rnd(13, 18); audio.play('wind'); g.ui.shout('¡VIENTO!', 'wind');
+    const a = rnd(PI * 2), g = this.g; this.wind = { t: 0, dx: Math.cos(a), dz: Math.sin(a), k: 56 + Math.min(34, (g.heat - WIND_AT) * 4), acc: 0 };
+    this.windT = rnd(13, 18); audio.play('wind'); g.ui.shout(t('¡VIENTO!'), 'wind');
   }
   updateWind(dt) {
     const w = this.wind, g = this.g; if (!w) { g.sim.wind = null; return; }

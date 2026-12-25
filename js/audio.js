@@ -3,7 +3,8 @@ let ac, master, noise, on = true;
 const last = {};
 export const audio = {
   init() {
-    if (ac) { ac.resume?.(); return; }
+    if (ac) { if (ac.state !== 'running') ac.resume?.(); return; }
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;   // sin un toque previo el navegador no deja sonar
     try {
       ac = new (window.AudioContext || window.webkitAudioContext)();
       const comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; comp.connect(ac.destination);
