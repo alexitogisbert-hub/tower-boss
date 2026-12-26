@@ -36,11 +36,11 @@ export function paving() {
   const m = new T.Mesh(g, new T.MeshLambertMaterial({ map: tex })); m.position.y = -0.03; m.receiveShadow = true; m.frustumCulled = false; m.userData.go = (x, z) => m.position.set(Math.round(x / TILE) * TILE, -0.03, Math.round(z / TILE) * TILE); return m;
 }
 // El suelo de un sitio se come el de la ciudad: manchas cada vez más juntas y, al final, su propio camino
-export function mantle(i) {
-  const l = LANDS[i], th = l.th, [X, Z] = l.at, n = 10, P = [], U = [], V = [], I = [], C = [], tex = paintTile(th), mask = paintMask(60 + i, (x, z) => nearest(x + X, z + Z, ways).d); mask.channel = 1;
+export function* mantle(i) {
+  const l = LANDS[i], th = l.th, [X, Z] = l.at, n = 10, P = [], U = [], V = [], I = [], C = [], tex = paintTile(th); yield; const mask = paintMask(60 + i, (x, z) => nearest(x + X, z + Z, ways).d); mask.channel = 1; yield;
   for (let j = 0; j <= n; j++) for (let k = 0; k <= n; k++) { const x = (k / n - 0.5) * REACH, z = (j / n - 0.5) * REACH; P.push(x, 0, z); U.push((x + X) / TILE, -(z + Z) / TILE); V.push(x / REACH + 0.5, 0.5 - z / REACH); if (j < n && k < n) { const a = j * (n + 1) + k, b = a + n + 1; I.push(a, b, a + 1, a + 1, b, b + 1); } }
   const m = flat(P, U, I, lam({ map: tex, alphaMap: mask }), -150); m.geometry.setAttribute('uv1', new T.Float32BufferAttribute(V, 2));
-  const o = { ...strip(), C }, al = (x, z) => clamp((mood(x, z).t - 0.3) / 0.45, 0, 1); for (const w of ways) if (w.a === i) ribbon(o, w, -1, 48, mouth(w), al, 2.5); else if (w.b === i) ribbon(o, w, w.len - 48, w.len + 1, mouth(w), al, 2.5);
+  yield; const o = { ...strip(), C }, al = (x, z) => clamp((mood(x, z).t - 0.3) / 0.45, 0, 1); for (const w of ways) if (w.a === i) ribbon(o, w, -1, 48, mouth(w), al, 2.5); else if (w.b === i) ribbon(o, w, w.len - 48, w.len + 1, mouth(w), al, 2.5);
   const r = flat(o.P, o.U, o.I, lam({ map: paintRoad(th), vertexColors: true }), -140, C); r.position.set(-X, 0, -Z); r.updateMatrix(); const g = new T.Group(); g.add(m, r); return g;
 }
 
@@ -64,8 +64,9 @@ const sheet = zi => { if (!sheets[zi]) { sheets[zi] = Signs.sheet(zi, rng(700 + 
 export const forget = () => { for (const k in sheets) { sheets[k].map.dispose(); sheets[k].dispose(); } sheets = {}; };
 const blobs = S => { blot ||= Object.assign(new T.MeshBasicMaterial({ transparent: true, depthWrite: false, map: canvasTex(64, 64, x => { const g = x.createRadialGradient(32, 32, 10, 32, 32, 32); g.addColorStop(0, 'rgba(40,18,40,.42)'); g.addColorStop(1, 'rgba(40,18,40,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }) }), { userData: { shared: true } }); const P = [], U = [], I = []; S.forEach(([x, z, r, a = r], i) => { P.push(x - r, 0.012, z - a, x + r, 0.012, z - a, x + r, 0.012, z + a, x - r, 0.012, z + a); U.push(0, 1, 1, 1, 1, 0, 0, 0); I.push(i * 4, i * 4 + 2, i * 4 + 1, i * 4, i * 4 + 3, i * 4 + 2); }); const m = flat(P, U, I, blot, -50); m.receiveShadow = false; return m; };
 // Se va montando a trozos: cada 'yield' es un buen momento para dejarlo y seguir en el siguiente fotograma
-export function* block(p, q) {
-  const g = new T.Group(), b = new B({ lines: false }), near = new B(), spots = [], live = [], S = {}, seed = p * 911 + q * 37, signs = zi => S[zi] ||= new Signs(zi, rng(seed + zi));
+// far: versión ligera para el mapa, con una cuarta parte de los triángulos
+export function* block(p, q, far) {
+  const g = new T.Group(), b = new B({ lines: false, far }), near = new B({ far }), spots = [], live = [], S = {}, seed = p * 911 + q * 37, signs = zi => S[zi] ||= new Signs(zi, rng(seed + zi));
   for (const o of plots(p * SIDE, q * SIDE, SIDE)) {
     if (!seen(o.x, o.z)) continue; const { x, z } = o, r = rng(o.seed), r2 = rng(o.seed + 77), m = mood(x, z), t = m.t, l = LANDS[m.i], K = kits[m.i], own = m.i && r() < clamp((t - 0.16) / 0.66, 0, 0.9);
     const H = roof(x, z), first = o.d < 12; if (o.k || H < 4.2) { if (o.d < 1.7 || r() > 0.8) continue; const k = Math.min(1.5, 0.9 + r() * 0.6, roof(x, z, 1.4) / 3.2); if (k < 0.4) continue; const T1 = m.i && r() < t * 1.3; (T1 ? K : CIUDAD).planta(near, x, z, k, r2, false, T1 ? l.th : BARRIO); spots.push([x, z, 1.9 * k]); yield; continue; }
@@ -84,6 +85,7 @@ export function* block(p, q) {
     else { const F = own && K.flota ? K.flota[0].filter(a => !/bus|carro|dilig|camion|limu/.test(a)) : AUTOS, L = F.length ? F : AUTOS; near.at(x, 0, z, o.ry); park(near, L[o.q * L.length | 0]); const s = Math.abs(Math.sin(o.ry)); spots.push([x, z, 1.5 + s * 1.1, 2.6 - s * 1.1]); }
     near.at(); yield;
   }
+  if (far) for (const k of ['p', 'n', 'c', 'f']) { b[k] = b[k].concat(near[k]); near[k] = []; }
   for (const o of [b, near]) if (o.p.length) { const m = mesh(o.build(), false, MAT, true); m.receiveShadow = false; m.matrixAutoUpdate = false; g.add(m); yield; }
-  for (const zi in S) if (S[zi].p.length) { g.add(S[zi].build(sheet(zi))); yield; } if (spots.length) g.add(blobs(spots)); for (const f of live) f(0, 0); return { g, live };
+  for (const zi in S) if (S[zi].p.length) { g.add(S[zi].build(sheet(zi))); yield; } if (spots.length) g.add(blobs(spots)); for (const f of live) f(0, 0); return { g, live, far: !!far };
 }

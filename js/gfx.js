@@ -52,11 +52,11 @@ const INK = new T.Color('#2a1a1f'), LC = new T.Color();
 // rx ry rz (giro), sx sy sz (escala), glow (0..1 brillo propio), gloss (0..1 reflejo de juguete),
 // limb [amplitud, alturaPivote], line (true/false fuerza o quita el contorno; 'only' = solo contorno)
 export class B {
-  constructor(o = {}) { this.p = []; this.n = []; this.c = []; this.f = []; this.hp = []; this.hn = []; this.hc = []; this.hf = []; this.base = new T.Matrix4(); this.def = {}; this.lines = o.lines ?? true; this.shade = o.shade ?? 1; this.lod = o.lod ?? 1; }
+  constructor(o = {}) { this.p = []; this.n = []; this.c = []; this.f = []; this.hp = []; this.hn = []; this.hc = []; this.hf = []; this.base = new T.Matrix4(); this.def = {}; this.far = o.far; this.lines = o.far ? false : o.lines ?? true; this.shade = o.shade ?? 1; this.lod = o.lod ?? (o.far ? 0.55 : 1); }   // far: ver 'thin'
   seg(n) { return Math.max(5, Math.round(n * this.lod)); }   // 'lod' baja el detalle de los modelos que se ven pequeños
   at(x = 0, y = 0, z = 0, ry = 0, s = 1, rx = 0) { this.base.compose(P.set(x, y, z), Q.setFromEuler(EB.set(rx, ry, 0)), S.set(s, s, s)); return this; }
   add(g, color, x = 0, y = 0, z = 0, o = {}) {
-    o = { ...this.def, ...o };
+    o = { ...this.def, ...o }; if (this.far) return this.thin(g, color, x, y, z, o);
     M.compose(P.set(x, y, z), Q.setFromEuler(E.set(o.rx || 0, o.ry || 0, o.rz || 0)), S.set(o.sx || 1, o.sy || 1, o.sz || 1)).premultiply(this.base);
     N.getNormalMatrix(M);
     C.set(color);
@@ -78,8 +78,18 @@ export class B {
     for (let i = n0 + 1; i < this.p.length; i += 3) { const t = 1 - (this.p[i] - lo) / h, a = t * t * k; this.c.push(C.r * (1 - 0.3 * a), C.g * (1 - 0.4 * a), C.b * (1 - 0.24 * a)); }
     return this;
   }
+  // Pieza para verla solo desde el mapa: a más de cien metros, siempre desde el sur y desde arriba. Cajas sin bisel, nada de contorno, y fuera las caras que dan la espalda a esa cámara y lo que no llegaría a un píxel
+  thin(g, color, x, y, z, o) {
+    if (o.line === 'only') return this; const z3 = sizeOf(g), a = z3.x * (o.sx || 1), b = z3.y * (o.sy || 1), c = z3.z * (o.sz || 1), hi = Math.max(a, b, c); if (hi < 0.36 || a + b + c - hi - Math.min(a, b, c) < 0.2) return this;
+    M.compose(P.set(x, y, z), Q.setFromEuler(E.set(o.rx || 0, o.ry || 0, o.rz || 0)), S.set(o.sx || 1, o.sy || 1, o.sz || 1)).premultiply(this.base); N.getNormalMatrix(M); C.set(color); const e = M.elements, m = N.elements, A = g.attributes.position.array, G = g.attributes.normal.array, box = A.length === 108, n0 = this.p.length, l = o.limb || [0, 0], fx = o.glow || -(o.gloss || 0); let y0 = 1e9, y1 = -1e9;
+    for (let i = 0; i < A.length; i += 9) {
+      if (box && (Math.abs(G[i]) > 0.5 ? b * c : Math.abs(G[i + 1]) > 0.5 ? a * c : a * b) < 0.13) continue; const u = G[i] + G[i + 3] + G[i + 6], v = G[i + 1] + G[i + 4] + G[i + 7], w = G[i + 2] + G[i + 5] + G[i + 8], nx = m[0] * u + m[3] * v + m[6] * w, ny = m[1] * u + m[4] * v + m[7] * w, nz = m[2] * u + m[5] * v + m[8] * w; if (ny * 0.77 + nz * 0.64 < -0.4 * Math.sqrt(nx * nx + ny * ny + nz * nz)) continue;
+      for (let j = i; j < i + 9; j += 3) { const p = A[j], q = A[j + 1], r = A[j + 2], Y = e[1] * p + e[5] * q + e[9] * r + e[13]; this.p.push(e[0] * p + e[4] * q + e[8] * r + e[12], Y, e[2] * p + e[6] * q + e[10] * r + e[14]); if (Y < y0) y0 = Y; if (Y > y1) y1 = Y; const f = G[j], h = G[j + 1], k = G[j + 2], X1 = m[0] * f + m[3] * h + m[6] * k, Y1 = m[1] * f + m[4] * h + m[7] * k, Z1 = m[2] * f + m[5] * h + m[8] * k, s = 1 / (Math.sqrt(X1 * X1 + Y1 * Y1 + Z1 * Z1) || 1); this.n.push(X1 * s, Y1 * s, Z1 * s); this.f.push(fx, l[0], l[1]); }
+    }
+    const k = (o.glow ? 0.3 : 1) * this.shade, H = Math.max(1e-4, y1 - y0); for (let i = n0 + 1; i < this.p.length; i += 3) { const t = 1 - (this.p[i] - y0) / H, a = t * t * k; this.c.push(C.r * (1 - 0.3 * a), C.g * (1 - 0.4 * a), C.b * (1 - 0.24 * a)); } return this;
+  }
   // Los detalles finos (c ≤ 0.02) usan una caja simple de 12 triángulos.
-  box(w, h, d, color, x, y, z, o = {}) { if (o.c <= 0.02) return this.add(prim('box', () => new T.BoxGeometry(1, 1, 1)), color, x, y, z, { ...o, sx: w, sy: h, sz: d }); return this.add(chamfer(w, h, d, Math.min(o.c ?? 0.04, w * 0.45, h * 0.45, d * 0.45)), color, x, y, z, o); }
+  box(w, h, d, color, x, y, z, o = {}) { if (o.c <= 0.02 || this.far) return this.add(prim('box', () => new T.BoxGeometry(1, 1, 1)), color, x, y, z, { ...o, sx: w, sy: h, sz: d }); return this.add(chamfer(w, h, d, Math.min(o.c ?? 0.04, w * 0.45, h * 0.45, d * 0.45)), color, x, y, z, o); }
   cyl(r1, r2, h, color, x, y, z, o = {}) { const s = this.seg(o.seg || 14); return this.add(prim(`c${r1},${r2},${h},${s}`, () => new T.CylinderGeometry(r1, r2, h, s)), color, x, y, z, o); }
   // Cápsula (brazos, piernas) y perfil torneado (cuerpos, campanas, tazas): pts = [[radio, altura], …]
   cap(r, h, color, x, y, z, o = {}) { const s = this.seg(o.seg || 9); return this.add(prim(`p${r},${h},${s}`, () => new T.CapsuleGeometry(r, h, 3, s)), color, x, y, z, { gloss: 0.35, ...o }); }

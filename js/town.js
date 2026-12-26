@@ -16,6 +16,7 @@ const PI = Math.PI, hyp = Math.hypot, CIUDAD = PLACES[0].kit, FONT = 'px Bungee,
 export const PLANT = [-6.4, -8.6], PILE = [-2.5, -9.4], RISE = [-6.6, -3.6];   // torre plantada, sus billetes y el círculo para subirla, dentro de cada plaza
 const TALL = 1.25;   // tamaño de la torre plantada
 const KEEP = [[...PLANT, 2.4], [...PILE, 1.6], [...RISE, 1.8], [0, 0, 2]];
+const AHEAD = [30, 100, 90], LATER = 1000;   // desde el mapa se adelanta también lo que queda justo fuera de la vista (a los lados, al norte y al sur), detrás de todo lo urgente: así el barrio vecino ya está montado cuando se toca
 const wide = () => innerWidth < innerHeight ? 34 : 62;   // metros de ciudad que hacen falta a cada lado
 
 // Junta los pisos de una torre en una sola pieza: veinte pisos, un solo dibujo
@@ -29,7 +30,7 @@ const A1 = new T.Color(), A2 = new T.Color(), mixC = (a, b, k) => '#' + A1.set(a
 const blend = (a, b, k) => k <= 0 ? a : { sky: mixC(a.sky, b.sky, k), haze: mixC(a.haze, b.haze, k), rim: mixC(a.rim, b.rim, k), rimK: mixN(a.rimK, b.rimK, k), glow: mixN(glowOf(a), glowOf(b), k), sway: mixN(a.sway, b.sway, k), hemi: [mixC(a.hemi[0], b.hemi[0], k), mixC(a.hemi[1], b.hemi[1], k), mixN(a.hemi[2], b.hemi[2], k)], sun: [mixC(a.sun[0], b.sun[0], k), mixN(a.sun[1], b.sun[1], k), a.sun[2].map((v, i) => mixN(v, b.sun[2][i], k))] };
 
 export class Town extends World {
-  constructor(scene) { super(scene); this.zones = []; this.light = null; this.pace = 1.35; this.high = null; this.rush = 0; this.first = -1; }   // vista desde el mapa: high, metros que se ven (w a los lados, n al norte, s al sur); rush, milésimas por fotograma para montar; first, el sitio que corre más prisa
+  constructor(scene) { super(scene); this.zones = []; this.light = null; this.pace = 1.35; this.high = null; this.rush = 0; this.first = -1; this.moving = false; }   // vista desde el mapa: high, metros que se ven (w a los lados, n al norte, s al sur); rush, milésimas por fotograma para montar; first, el sitio que corre más prisa; moving, la cámara va de camino
   at(i) { return LANDS[i].at; }
   get next() { return this.d.built ? -1 : this.n < LANDS.length ? this.n : -1; }   // sitio en venta
   get front() { return this.d.built ? this.n : -1; }                                // sitio pagado, con el jefe dentro
@@ -58,7 +59,7 @@ export class Town extends World {
     yield* dress({ b, near, g, th, r, r2, spots, chim: [], live, signs: null }, K, { ways: G.map(spoke), gates: mine }); near.at(); if (!i) for (const w of dead) { this.works(near, spoke(w.ka)); yield; } put(near); yield; K.aire?.(b, r); b.at(); yield; put(b); yield;
     for (const k of mine) { const o = new B(); for (const q of [-1, 0, 1]) { const a = spoke(k + q); o.at(Math.cos(a) * 24.1, 0, Math.sin(a) * 24.1, -a); K.valla(o, k + q + 56, r2); } o.at(); z.gates.push({ k, m: put(o) }); yield; }
     Object.assign(z, clutter(g, K, th, rng(9000 + i * 97), 8, spots, KEEP)); spots.push([...PLANT, 3.4, 0.4]); yield; z.city = new City(g, th.night, [], K.flota, th.puff, 3); yield;
-    for (const w of ways) { if (w.b === i) { z.doors.push(this.arch(w, l, g, X, Z)); yield; } if (w.a === i) { const o = new B(); this.works(o, spoke(w.ka)); z.bars.push({ w, m: put(o) }); yield; } } if (i) { g.add(mantle(i)); yield; }
+    for (const w of ways) { if (w.b === i) { z.doors.push(this.arch(w, l, g, X, Z)); yield; } if (w.a === i) { const o = new B(); this.works(o, spoke(w.ka)); z.bars.push({ w, m: put(o) }); yield; } } if (i) { g.add(yield* mantle(i)); yield; }
     const m = z.ground = new T.Mesh(new T.PlaneGeometry(SIZE, SIZE, 9, 9).rotateX(-PI / 2), new T.MeshLambertMaterial({ map: paintGround({ ...th, tint: null }, id, spots, { px: 1280, gates: G.map(spoke) }), transparent: true, depthWrite: false })); m.receiveShadow = true; m.renderOrder = i - 100; g.add(m); for (const f of live) f(0, shared.uTime.value); yield;
     this.zones[i] = z; this.group.add(g); this.fit(); this.tower(i); this.shown = '';
   }
@@ -98,6 +99,7 @@ export class Town extends World {
     b.cyl(1.75, 1.95, 0.42, '#cfc6d8', 0, 0.21, 0, { seg: 20 }); b.cyl(1.5, 1.5, 0.1, '#ffd21f', 0, 0.46, 0, { seg: 20, glow: 0.3, line: false }); g.add(mesh(b.build())); const body = g.userData.body = new T.Group(); if (parts.length) body.add(mesh(weld(parts))); body.scale.setScalar(TALL); body.position.y = 0.5; g.add(body); g.position.set(PLANT[0], 0, PLANT[1]); g.userData.top = 0.5 + n * FLOOR_H * TALL; z.g.add(g);
     if (!z.solids.some(s => s.plant)) { z.solids.push({ x: PLANT[0], z: PLANT[1], r: 1.95, plant: true }); this.zone(this.arena); } if (drop) fall(body); return g;
   }
+  top(i) { const d = this.d.z[i], q = this.tops ||= []; if (q[i]?.s !== d.t) q[i] = { s: d.t, h: 0.5 + Math.min(40, unpack(d.t).length) * FLOOR_H * TALL }; return q[i].h; }   // altura de la torre plantada, esté montada o no
   // Billetes al pie de cada torre, tantos como dinero haya dentro
   piles() {
     const k = this.d.z.map((z, i) => this.zones[i] ? Math.ceil(bank(z) / Math.max(1, cap(z)) * 36) : 0), sig = k.join(); if (sig === this.shown) return; this.shown = sig; const O = new T.Object3D(); let n = 0;
@@ -130,29 +132,31 @@ export class Town extends World {
   }
 
   /* ---- Lo que hace falta montar alrededor del jugador ---- */
-  // now: de golpe lo que se ve al entrar; si no, solo apunta lo que falta
+  // now: de golpe lo que se ve al entrar; si no, solo apunta lo que falta. Desde el mapa bastan manzanas ligeras (far); al bajar a la calle se van cambiando por las completas sin que falte ninguna mientras tanto, y al revés
   fill(x, z, now) {
-    const h = this.high, W = h?.w || wide(), N = h?.n || 92, need = []; for (let p = Math.floor((x - W) / SIDE); p <= Math.floor((x + W) / SIDE); p++) for (let q = Math.floor((z - N) / SIDE); q <= Math.floor((z + (h?.s || 22)) / SIDE); q++) { const k = p + ',' + q; if (this.blocks.has(k) || this.work?.k === k) continue; const X = (p + 0.5) * SIDE - x, Z = (q + 0.5) * SIDE - z; need.push({ k, p, q, d: Math.max(0, Math.abs(X) - 14) + Math.abs(Z + 12) * 0.8 }); }
-    need.sort((a, b) => a.d - b.d); this.need = need; this.lack = need.length; if (now) { while (this.work) this.lay(1e9); for (const o of need.filter(o => (o.q + 1) * SIDE > z - 52)) { this.start(o); this.lay(1e9); } this.need = need.filter(o => !this.blocks.has(o.k)); }
-    for (const [k, o] of this.blocks) { const [p, q] = k.split(',').map(Number), X = Math.abs((p + 0.5) * SIDE - x), Z = (q + 0.5) * SIDE - z; if (X > W + (h ? 26 : 50) || Z > (h ? h.s + 40 : 74) || Z < -N - (h ? 28 : 58)) { this.group.remove(o.g); wipeOut(o.g); this.blocks.delete(k); } }
+    const h = this.high, far = !!h, W = h?.w || wide(), N = h?.n || 92, S = h?.s || 22, [mx, mn, ms] = h ? AHEAD : [0, 0, 0], need = []; for (let p = Math.floor((x - W - mx) / SIDE); p <= Math.floor((x + W + mx) / SIDE); p++) for (let q = Math.floor((z - N - mn) / SIDE); q <= Math.floor((z + S + ms) / SIDE); q++) {
+      const k = p + ',' + q, old = this.blocks.get(k); if (old?.far === far || (this.work?.k === k && this.work.far === far)) continue; const X = (p + 0.5) * SIDE - x, Z = (q + 0.5) * SIDE - z, seen = Math.abs(X) < W + 18 && Z > -N - 18 && Z < S + 18; need.push({ k, p, q, far, old: !!old, later: old || !seen, d: Math.max(0, Math.abs(X) - 14) + Math.abs(Z + 12) * 0.8 + (seen ? 0 : LATER) + (old && far ? LATER * 2 : 0) }); }
+    need.sort((a, b) => a.d - b.d); this.need = need; if (now) { while (this.work) this.lay(1e9); for (const o of need.filter(o => !o.old && (o.q + 1) * SIDE > z - 52)) { this.start(o); this.lay(1e9); } this.need = need.filter(o => this.blocks.get(o.k)?.far !== far); } this.lack = this.need.filter(o => !o.later).length;
+    for (const [k, o] of this.blocks) { const [p, q] = k.split(',').map(Number), X = Math.abs((p + 0.5) * SIDE - x), Z = (q + 0.5) * SIDE - z; if (X > W + mx + (h ? 24 : 50) || Z > S + ms + (h ? 40 : 52) || Z < -N - mn - (h ? 40 : 58)) { this.group.remove(o.g); wipeOut(o.g); this.blocks.delete(k); } }
   }
-  start(o) { this.work = { k: o.k, it: block(o.p, o.q) }; }
+  start(o) { this.work = { k: o.k, far: o.far, it: block(o.p, o.q, o.far) }; }
   // Sigue con la manzana o el sitio a medias durante 'ms' milésimas
-  lay(ms) { const t = performance.now(), w = this.work; for (;;) { const n = w.it.next(); if (n.done) { if (w.k) { this.blocks.set(w.k, n.value); this.group.add(n.value.g); } this.work = null; return; } if (performance.now() - t > ms) return; } }
+  lay(ms) { const t = performance.now(), w = this.work; for (;;) { const n = w.it.next(); if (n.done) { if (w.k) { const old = this.blocks.get(w.k); if (old) { this.group.remove(old.g); wipeOut(old.g); } this.blocks.set(w.k, n.value); this.group.add(n.value.g); } this.work = null; return; } if (performance.now() - t > ms) return; } }
   // Los sitios se preparan de lejos, para que no haya tirones al llegar
   prepare(x, z) { let b = 215, i = -1; LANDS.forEach((l, k) => { const d = hyp(l.at[0] - x, l.at[1] - z); if (!this.zones[k] && d < b) { b = d; i = k; } }); if (i >= 0) this.work = { i, it: this.assemble(i) }; }
 
   // Luz, cielo y niebla: los de la ciudad y, según te acercas a un sitio, los suyos
   tone(x, z) {
-    const o = this.arena < 0 ? mood(x, z) : { i: this.arena, t: this.arena ? 1 : 0 }, k = o.i + o.t; if (Math.abs(k - this.mixT) < 0.004) return; this.mixT = k; const th = blend(PLACES[0], LANDS[o.i].th, o.t);
+    const o = this.arena < 0 ? mood(x, z) : { i: this.arena, t: this.arena ? 1 : 0 }, k = o.i + o.t; if (Math.abs(k - this.mixT) < (this.moving ? 0.12 : 0.004)) return;   // con el mapa en marcha, a saltitos: repintar el cielo y la página en cada imagen costaba más que mover la cámara
+    this.mixT = k; const th = blend(PLACES[0], LANDS[o.i].th, o.t);
     paintSky(this.sky.userData.x, th.sky, th.haze); this.sky.needsUpdate = true; this.scene.fog.color.set(th.haze); shared.uRim.value.set(th.rim); shared.uRimK.value = th.rimK; shared.uGlow.value = glowOf(th); this.sway = th.sway; this.light?.(th, 1);
   }
   update(rdt, g) {
     super.update(rdt, g); const [ox, oz] = this.arena < 0 ? [0, 0] : this.at(this.arena), X = g.x + ox, Z = g.z + oz, dt = rdt * (g.ts ?? 1), calm = this.arena < 0;
     this.tone(X, Z); this.floor.userData.go(X, Z);
-    if ((this.fillT = (this.fillT || 0) - rdt) <= 0) { this.fillT = 0.25; this.fill(X, Z); for (const q of this.zones) if (q) { const v = this.high ? Math.abs(q.X - X) < this.high.w + 45 && q.Z > Z - this.high.n - 40 && q.Z < Z + this.high.s + 40 : hyp(q.X - X, q.Z - Z) < 118 && q.Z < Z + 58; if (q.g.visible && !v) q.ground.material.map.dispose(); q.g.visible = v; } }
+    if ((this.fillT = (this.fillT || 0) - rdt) <= 0) { this.fillT = 0.25; this.fill(X, Z); for (const q of this.zones) if (q) { const v = this.high ? Math.abs(q.X - X) < this.high.w + 45 && q.Z > Z - this.high.n - 40 && q.Z < Z + this.high.s + 40 : hyp(q.X - X, q.Z - Z) < 118 && q.Z < Z + 58; if (!v && (q.g.visible || q.warm)) { q.warm = !!this.high && Math.abs(q.Z - Z) < 420; if (!q.warm) q.ground.material.map.dispose(); } q.g.visible = v; } }
     // Un trozo por fotograma; desde el mapa, todos los que quepan, y primero el sitio que se ha elegido
-    for (let ms = this.rush || 3, t0 = performance.now(), left = ms; left > 0; left = this.rush ? ms - (performance.now() - t0) : 0) { if (!this.work) { if (this.first >= 0 && !this.zones[this.first]) this.work = { i: this.first, it: this.assemble(this.first) }; else if (this.need?.length) { this.start(this.need.shift()); this.lack = this.need.length; } else this.prepare(X, Z); } if (!this.work) break; this.lay(left); }
+    for (let ms = this.rush || 3, t0 = performance.now(), left = ms; left > 0; left = this.rush ? ms - (performance.now() - t0) : 0) { if (!this.work) { const o = this.need?.[0], near = o && o.d < LATER; if (this.first >= 0 && !this.zones[this.first]) this.work = { i: this.first, it: this.assemble(this.first) }; else { if (!near) this.prepare(X, Z); if (!this.work && o) { this.start(this.need.shift()); if (!o.later) this.lack--; } } } if (!this.work) break; this.lay(left); }
     for (const z of this.zones) if (z?.g.visible) { z.city.update(dt, this.dance, calm ? [X - z.X, Z - z.Z] : null); for (const f of z.live) f(dt, shared.uTime.value); } for (const [, o] of this.blocks) for (const f of o.live) f(dt, shared.uTime.value);
     { let j = null, d = 85; for (const q of joints) { const l = hyp(q.x - X, q.z - Z); if (l < d) { d = l; j = q; } } this.traffic.update(dt, j, X, Z); }
     if (calm && (this.pileT = (this.pileT || 0) - rdt) <= 0) { this.pileT = 0.4; this.piles(); }

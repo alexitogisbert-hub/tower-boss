@@ -50,7 +50,7 @@ async function boot() {
   town.light = light;
   function loadZone(z) { if (z === CITY) return loadCity(); if (cur === z) return; cur = z; town.close(); game.world = world; light(world.build(z)); }
   // drop: en esa zona cae una torre recién ganada: 'first', y se abre la valla; 'swap', cambia a la que había
-  function loadCity(at = home(), drop = '') { const d = save.d.city; if (cur === CITY) { town.fight(-1); town.sync(at, drop); } else { cur = CITY; world.drop(); game.world = town; town.arena = -1; town.open(d, at, drop); } }
+  function loadCity(at = home(), drop = '') { const d = save.d.city; if (cur === CITY) { town.d = d; town.fight(-1); town.sync(at, drop); } else { cur = CITY; world.drop(); game.world = town; town.arena = -1; town.open(d, at, drop); } }
   const home = () => { const c = save.d.city; return c.built ? c.z.length : c.z.length - 1; };   // la última zona: donde está lo que falta por hacer
   const SHOW = [['cafe', 2], ['gym', 1], ['bank', 1], ['casino', 2]];
   function show() { const d = save.d; game.zone = d.sel; let at; if (d.sel === CITY) { const [x, z] = town.at(home()); at = [x, z + 3]; } game.showcase([...SHOW, ...d.biz.slice(-3).map(k => [k, 1])], at); game.face = 0.5; }
@@ -59,11 +59,11 @@ async function boot() {
     play(z) { z = Math.min(z, save.d.zone); save.d.sel = z; if (z === CITY) return app.city(); map.close(); loadZone(z); game.start(z); ui.boss(false); go(z); },
     // Tu ciudad, desde el mapa. fresh: vienes de ganar esa zona, así que tu torre cae y se queda
     city(at) {
-      const c = save.d.city, f = c.fresh, drop = f ? f.first ? 'first' : 'swap' : '', stay = cur === CITY && game.state === 'calm'; at = f ? f.i : Math.min(at ?? home(), LANDS.length - 1); delete c.fresh; save.write(); if (up && pid !== null) up(); town.high = map.reach(); if (!stay) loadCity(at, drop); audio.init(); ui.screen('map'); game.walk(town.at(at), at, !!drop, true); map.open(at, !!drop); if (stay) map.veil = 0; audio.music(0); mode = 'game'; snap = !stay; hudH = 0; count('ciudad');
+      const c = save.d.city, f = c.fresh, drop = f ? f.first ? 'first' : 'swap' : '', stay = cur === CITY && game.state === 'calm'; at = f ? f.i : Math.min(at ?? home(), LANDS.length - 1); delete c.fresh; save.write(); if (up && pid !== null) up(); town.high = map.reach(); if (!stay) loadCity(at, drop); const from = stay ? [lx, lz] : null; audio.init(); ui.screen('map'); game.walk(town.at(at), at, !!drop, true); map.open(at, !!drop, from); audio.music(0); mode = 'game'; snap = !stay; hudH = 0; count('ciudad');
     },
     // Bajar a pasear por ella, desde el barrio que se está mirando o el último ganado
     walk(at = home()) { const c = save.d.city, own = at < c.z.length + (c.built ? 1 : 0) ? at : c.z.length - 1, live = map.on && own === at, [x, z] = town.at(own); map.close(); if (!live) loadCity(own); ui.screen('city'); game.walk([x, z + (own === c.z.length ? 9 : 4)], own); audio.music(0); mode = 'game'; snap = !live; hudH = 0; },
-    here: () => site(game.x, game.z).i,
+    here: () => site(game.x, game.z).i, quality: () => quality(),
     // Batalla en la zona i, sin cortes: todo se desplaza para que esa plaza sea el centro. Si ya es tuya, es la revancha
     fight(i = save.d.city.z.length) { const [x, z] = town.at(i), live = game.state === 'calm', px = game.x - x, pz = game.z - z; if (cur !== CITY) loadCity(i); if (pid !== null) up(); town.fight(i); game.start(0, null, i); ui.boss(false); go(); if (live) { if (!map.on) { game.x = px; game.z = pz; } lx -= x; lz -= z; snap = false; } map.close(); count('zona'); },
     // Siempre en el mismo barrio y con lo mismo para todos: así los metros se pueden comparar
@@ -124,7 +124,7 @@ async function boot() {
   const cp = new T.Vector3(), look = new T.Vector3(); let D = 30, th = 0.87, aim = 0.1, yaw = 0, lx = 0, lz = 0, snap = true, shT = 0, frameM = null, hudH = 0, off = 0;
   const WIDE = 13.8;   // metros de plaza que se ven a lo ancho con el móvil en vertical
   function camera(dt) {
-    if (map.on) return above(dt); if (off) slide(off * Math.exp(-7 * dt)); const asp = W / Hh, tan = Math.tan(cam.fov * Math.PI / 360), menu = mode === 'menu' || game.state === 'idle', won = game.state === 'won' && !menu, calm = game.state === 'calm' && !menu, wide = WIDE + (calm ? 8 : 0); let H = game.car.top + (game.fallen || game.n + game.incoming.length) * 0.95 + 1.2, tD, tT, a, b;
+    if (map.on) return above(dt); renderer.shadowMap.autoUpdate = true; if (off) slide(off * Math.exp(-7 * dt)); const asp = W / Hh, tan = Math.tan(cam.fov * Math.PI / 360), menu = mode === 'menu' || game.state === 'idle', won = game.state === 'won' && !menu, calm = game.state === 'calm' && !menu, wide = WIDE + (calm ? 8 : 0); let H = game.car.top + (game.fallen || game.n + game.incoming.length) * 0.95 + 1.2, tD, tT, a, b;
     const land = asp > 1 && Hh <= 500; let ox = 0;
     if (menu) { // la torre se encuadra en el hueco que dejan el título y el panel
       tT = 0.42; if (asp > 1 && !land) { a = b = 0.7; if (innerWidth >= 900) ox = 0.3; } else { { const p = $('menu').querySelector('.panel').getBoundingClientRect(), t = document.querySelector('header').getBoundingClientRect().bottom, gap = p.top - 34 - t; if (land) frameM = [t, Hh - 14, p.width / W]; else if (gap > 110) frameM = [t, p.top - 34, 0]; else frameM ||= [Hh * 0.13, Hh * 0.6, 0]; } a = 2 * frameM[1] / Hh - 1; b = 1 - 2 * frameM[0] / Hh; ox = frameM[2]; }
@@ -142,23 +142,28 @@ async function boot() {
   function above(dt) {
     const asp = W / Hh, tan = Math.tan(cam.fov * Math.PI / 360), por = asp < 1, b = map.box, top = b.y0, bot = b.end - (b.side ? 0 : 30), n = map.near, mid = 1 - (top + bot) / Hh, top3 = (n > 0.01 && town.zones[map.sel]?.tw?.userData.top) || 0;
     let tD = por ? 74 / (asp * 2 * tan) : 66 / (Math.max(0.3, (bot - top) / Hh) * 2 * tan); tD = lerp(tD, Math.max(por ? 40 : 30, (top3 * 0.8 + 7) / (Math.max(0.3, (bot - top) / Hh) * 2 * tan)), n); const tT = lerp(0.88, 0.66, n), ta = -mid + n * top3 * 0.4 / (tD * tan), X = map.x + n * PLANT[0], Z = map.z + n * PLANT[1];
-    const f = snap ? 1 : 1 - Math.exp(-4.2 * dt); D += (tD - D) * f; th += (tT - th) * f; aim += (ta - aim) * f; yaw += (0 - yaw) * f; const g = snap || !map.near ? 1 : 1 - Math.exp(-14 * dt); lx += (X - lx) * g; lz += (Z - lz) * g; snap = false;
+    const f = snap ? 1 : 1 - Math.exp(-4.2 * dt); D += (tD - D) * f; th += (tT - th) * f; aim += (ta - aim) * f; yaw -= yaw * f; lx = X; lz = Z; if (snap || Math.abs(tD - D) + Math.abs(tT - th) * 99 + Math.abs(ta - aim) * 99 < 0.05) { D = tD; th = tT; aim = ta; yaw = 0; } snap = false;   // el viaje lo lleva el mapa: aquí la cámara va clavada a él
+   
     const y = aim * D * tan / (Math.cos(th) - aim * tan * Math.sin(th)), s = game.shake * game.shake * 1.6, ox = 1 - (b.x0 + b.x1) / W; slide(off + (ox - off) * f); shT += dt * 60; look.set(lx + Math.sin(shT * 1.3) * s, y + Math.sin(shT * 1.7) * s, lz); cp.set(look.x, look.y + Math.sin(th) * D, look.z + Math.cos(th) * D); cam.position.copy(cp); cam.lookAt(look); if (cam.far !== 460) { cam.far = 460; cam.updateProjectionMatrix(); }
-    const v = map.veil; fx.num.k.value = clamp(D / 30, 0.5, 5); scene.fog.near = lerp(D + 40, D * 0.2, v); scene.fog.far = lerp(D + 190, D * 0.72, v); sunny(D); map.place(W, Hh, [2 * tan * D / Hh, 2 * tan * D / Hh / Math.sin(th)]);
+    const v = map.veil; fx.num.k.value = clamp(D / 30, 0.5, 5); scene.fog.near = lerp(D + 40, D * 0.2, v); scene.fog.far = lerp(D + 190, D * 0.72, v); still(dt, n); map.place(W, Hh, [2 * tan * D / Hh, 2 * tan * D / Hh / Math.sin(th)], dt);
   }
+  // Desde el mapa la sombra del sol se queda hecha: solo se repinta un par de veces por segundo con la cámara quieta, o seguido mientras cae o crece una torre. El contorno de tinta mediría menos de un píxel, así que tampoco se dibuja
+  let shade = 0; function still(dt, n) { const hot = n > 0.02 || town.pop || town.squash; shade = map.trip ? Math.min(shade, 0) : shade - dt; const due = hot || (shade <= 0 && !map.trip?.far && (!map.trip || map.trip.t > map.trip.T * 0.5 && shade > -9)); renderer.shadowMap.autoUpdate = false; if (due) { shade = map.trip ? -9 : 0.5; const [x, z] = town.at(map.sel); sunny(D, x, z); renderer.shadowMap.needsUpdate = true; } outline(n > 0.3 && tier < TIERS.length - 1); }
+  { const s = sun.shadow, up = s.updateMatrices; s.updateMatrices = function (l) { outline(true); up.call(this, l); }; }   // la sombra la proyecta el contorno, que pesa menos: hace falta aunque no se vea
   // Corre la imagen hacia un lado sin torcerla: con la tarjeta a la derecha, el centro de la vista es el del hueco libre
   function slide(v) { if (Math.abs(v) < 0.004) v = 0; if (v === off) return; off = v; if (v) cam.setViewOffset(W, Hh, v * W / 2, 0, W, Hh); else cam.clearViewOffset(); }
   // La sombra del sol sigue a la cámara
-  function sunny(d) {
+  function sunny(d, x = lx, z = lz) {
     if (!sun.castShadow) { sun.position.copy(sunDir); sun.target.position.set(0, 0, 0); return; } const e = clamp(d * 0.42, 9, 34), c = sun.shadow.camera; if (Math.abs(c.right - e) > 0.6) { c.left = -e; c.right = e; c.top = e * 1.15; c.bottom = -e; c.near = 1; c.far = 110; c.updateProjectionMatrix(); }
-    const q = e / 512 * 2, X = Math.round(lx / q) * q, Z = Math.round((lz - e * 0.15) / q) * q; sun.target.position.set(X, 0, Z); sun.position.set(X, 0, Z).addScaledVector(sunDir, 2.6);
+    const q = e / 512 * 2, X = Math.round(x / q) * q, Z = Math.round((z - e * 0.15) / q) * q; sun.target.position.set(X, 0, Z); sun.position.set(X, 0, Z).addScaledVector(sunDir, 2.6);
   }
 
   /* ---- Tamaño y calidad ---- */
-  const TIERS = [[2, 1], [1.5, 1], [1.25, 1], [1, 1], [1, 0], [0.8, 0]]; let tier = 0, acc = 0, cnt = 0, bad = 0;
-  function quality() { const [p, s] = TIERS[tier]; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, p)); if (sun.castShadow !== !!s) { sun.castShadow = !!s; game.blobs.visible = !s; } outline(tier < TIERS.length - 1); renderer.setSize(W, Hh, false); }
+  const TIERS = [[2, 1], [1.5, 1], [1.25, 1], [1, 1], [1, 0], [0.8, 0]]; let tier = 0, acc = 0, cnt = 0, bad = 0, pr = 0, sw = 0, sh = 0;
+  const FINE = matchMedia('(pointer: coarse)').matches ? [1.5, 1.25, 1, 0.8] : [2, 1.5, 1.25, 1]; let fine = 0;   // el mapa tiene su propio escalón: si ahí el móvil va justo, no se nota luego en la partida, y al revés
+  function quality() { const [q, s] = TIERS[tier], p = Math.min(devicePixelRatio || 1, map.on ? FINE[fine] : q); acc = cnt = bad = 0; if (sun.castShadow !== !!s) { sun.castShadow = !!s; game.blobs.visible = !s; } outline(tier < TIERS.length - 1); const v = renderer.domElement; if (p !== pr || W !== sw || Hh !== sh || v.width !== Math.floor(W * p)) { pr = p; sw = W; sh = Hh; renderer.setPixelRatio(p); renderer.setSize(W, Hh, false); } }
   function size() { frameM = null; if (off) { off = 0; cam.clearViewOffset(); } if (map.on) town.high = map.reach(); hudH = 0; W = innerWidth || 1; Hh = innerHeight || 1; cam.aspect = W / Hh; cam.updateProjectionMatrix(); quality(); snap = true; } addEventListener('resize', size);
-  function watch(dt) { acc += dt; if (++cnt < 45) return; const ms = acc / cnt * 1000; acc = cnt = 0; bad = ms > 22 ? bad + 1 : 0; if (bad >= 2 && tier < TIERS.length - 1) { bad = 0; tier++; while (tier < TIERS.length - 2 && TIERS[tier][0] >= (devicePixelRatio || 1)) tier++; quality(); } }
+  function watch(dt) { if (map.on && (town.work || map.trip || map.veil > 0.05)) return; acc += dt; if (++cnt < 45) return; const ms = acc / cnt * 1000; acc = cnt = 0; bad = ms > 22 ? bad + 1 : 0; if (map.on) { if (bad >= 2 && fine < FINE.length - 1) { bad = 0; fine++; quality(); } return; } if (bad >= 2 && tier < TIERS.length - 1) { bad = 0; tier++; while (tier < TIERS.length - 2 && TIERS[tier][0] >= (devicePixelRatio || 1)) tier++; quality(); } }
 
   /* ---- Bucle ---- */
   let prev = 0, spinM = 0;
