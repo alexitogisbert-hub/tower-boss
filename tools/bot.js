@@ -5,12 +5,12 @@ window.__bot = (g, skill = 0.7) => {
     st.t -= dt; const me = [g.x, g.z]; let goal = null, urgent = false;
     const loose = g.loose.filter(f => f.fly === undefined && f.down); const near = (a, f = q => [q.x, q.z]) => a.length ? a.reduce((p, q) => h(...sub(f(p), me)) < h(...sub(f(q), me)) ? p : q) : null;
     if (loose.length && Math.random() < 2) { const f = near(loose); goal = [f.x, f.z]; urgent = true; }
-    else { const ok = g.pads.filter(p => p.ok); const p = near(ok), th = near(g.enemies.filter(e => !e.dead && e.loot)); if (th && h(th.x - g.x, th.z - g.z) < 7) goal = [th.x, th.z]; else if (p) goal = [p.x, p.z]; else { const c = near(g.picks.filter(q => !q.fly)); const e = near(g.enemies.filter(e => !e.dead && !e.c.big && !e.st)); const dc = c ? h(c.x - g.x, c.z - g.z) : 99, de = e ? h(e.x - g.x, e.z - g.z) : 99; if (c && dc < 9) goal = [c.x, c.z]; else if (e) goal = [e.x, e.z]; } }
+    else if (g.extra?.van && !g.extra.van.dead && h(g.extra.van.x - g.x, g.extra.van.z - g.z) < 16) { const v = g.extra.van, d = h(v.ex - v.x, v.ez - v.z) || 1; goal = [v.x + (v.ex - v.x) / d * 1.4 - (v.ez - v.z) / d * 2.1, v.z + (v.ez - v.z) / d * 1.4 + (v.ex - v.x) / d * 2.1]; } else { const ok = g.pads.filter(p => p.ok); const p = near(ok), th = near(g.enemies.filter(e => !e.dead && e.loot)); if (th && h(th.x - g.x, th.z - g.z) < 7) goal = [th.x, th.z]; else if (p) goal = [p.x, p.z]; else { const c = near(g.picks.filter(q => !q.fly)); const e = near(g.enemies.filter(e => !e.dead && !e.c.big && !e.st)); const dc = c ? h(c.x - g.x, c.z - g.z) : 99, de = e ? h(e.x - g.x, e.z - g.z) : 99; if (c && dc < 9) goal = [c.x, c.z]; else if (e) goal = [e.x, e.z]; } }
     let vx = 0, vz = 0; if (goal) { const d = h(goal[0] - g.x, goal[1] - g.z) || 1; vx = (goal[0] - g.x) / d; vz = (goal[1] - g.z) / d; }
     // esquivar piedras, matones y jefe según habilidad
     const avoid = (x, z, r, k) => { const dx = g.x - x, dz = g.z - z, d = h(dx, dz); if (d < r) { const f = (r - d) / r * k * skill; const s = Math.sign(dx * vz - dz * vx) || 1; vx += dx / d * f * .6 + dz / d * f * s * -.9; vz += dz / d * f * .6 - dx / d * f * s * -.9; } };
     for (const r of g.world.rocks) avoid(r.x, r.z, 2.4, 2.2); for (const s of g.world.solids) avoid(s.x, s.z, s.r + 1.6, 2);
-    for (const e of g.enemies) if (!e.dead && e.c.big) avoid(e.x, e.z, e.boss ? 6 : 4.5, e.st ? 3.2 : 1.2);
+    for (const e of g.enemies) if (!e.dead && e.c.big && !e.c.van) avoid(e.x, e.z, e.boss ? 6 : 4.5, e.st ? 3.2 : 1.2);
     for (const e of g.enemies) if (!e.dead && e.c.bomb && e.st) avoid(e.x, e.z, 4, 4); for (const s of g.hazards.safes) if (!s.hit) avoid(s.x, s.z, 3.4, 4);
     const n = h(vx, vz) || 1; vx /= n; vz /= n; const m = goal ? 1 : 0;
     // mano humana: el pulgar no salta, gira con suavidad proporcional a la habilidad y a la altura

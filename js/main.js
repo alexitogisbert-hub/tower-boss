@@ -165,14 +165,22 @@ async function boot() {
   function size() { frameM = null; if (off) { off = 0; cam.clearViewOffset(); } if (map.on) town.high = map.reach(); hudH = 0; W = innerWidth || 1; Hh = innerHeight || 1; cam.aspect = W / Hh; cam.updateProjectionMatrix(); quality(); snap = true; } addEventListener('resize', size);
   function watch(dt) { if (map.on && (town.work || map.trip || map.veil > 0.05)) return; acc += dt; if (++cnt < 45) return; const ms = acc / cnt * 1000; acc = cnt = 0; bad = ms > 22 ? bad + 1 : 0; if (map.on) { if (bad >= 2 && fine < FINE.length - 1) { bad = 0; fine++; quality(); } return; } if (bad >= 2 && tier < TIERS.length - 1) { bad = 0; tier++; while (tier < TIERS.length - 2 && TIERS[tier][0] >= (devicePixelRatio || 1)) tier++; quality(); } }
 
+  /* ---- Pintar ---- */
+  // Apagón: el sol, el cielo y la niebla se atenúan solo mientras se pinta y se dejan como estaban. Lo que brilla por sí mismo (ventanas, rótulos, billetes) sigue encendido
+  const haze = new T.Color(), tone = new T.Color(), DARK = new T.Color('#0d0f26'), NIGHT = new T.Color('#8fa0ff'); function draw() {
+    const k = map.on ? 0 : game.extra.dim; if (!k) return renderer.render(scene, cam); const h = hemi.intensity, s = sun.intensity, g = shared.uGlow.value, r = shared.uRimK.value; haze.copy(scene.fog.color); tone.copy(hemi.color);
+    hemi.intensity *= 1 - 0.76 * k; hemi.color.lerp(NIGHT, 0.7 * k); sun.intensity *= 1 - 0.95 * k; scene.fog.color.lerp(DARK, 0.88 * k); scene.backgroundIntensity = 1 - 0.86 * k; shared.uRimK.value *= 1 - 0.5 * k; shared.uGlow.value = g + (1.5 - g) * k; renderer.render(scene, cam);
+    hemi.intensity = h; hemi.color.copy(tone); sun.intensity = s; scene.fog.color.copy(haze); scene.backgroundIntensity = 1; shared.uGlow.value = g; shared.uRimK.value = r;
+  }
+
   /* ---- Bucle ---- */
   let prev = 0, spinM = 0;
-  function frame(now) { requestAnimationFrame(frame); const dt = Math.min((now - prev) / 1000 || 0.016, 0.1); prev = now; if (paused || document.hidden) return; if (mode === 'game') keyboard(dt); else { game.input = { x: 0, z: 0, m: 0 }; spin(dt); } if (map.on) map.update(dt); game.update(dt); game.world.update(dt, game); camera(dt); renderer.render(scene, cam); if (mode === 'game') watch(dt); }
+  function frame(now) { requestAnimationFrame(frame); const dt = Math.min((now - prev) / 1000 || 0.016, 0.1); prev = now; if (paused || document.hidden) return; if (mode === 'game') keyboard(dt); else { game.input = { x: 0, z: 0, m: 0 }; spin(dt); } if (map.on) map.update(dt); game.update(dt); game.world.update(dt, game); camera(dt); draw(); if (mode === 'game') watch(dt); }
 
   shared.uGlow.value = 0.5; size(); game.onFight = i => app.fight(i); ui.bind(app); map.app = app; if (reto) { app.inf(); game.wait = true; } else if (!save.d.runs) { app.play(0); game.wait = true; } else app.menu();   // quien llega por primera vez, o por un reto, empieza jugando
   // Precalienta los materiales para que no haya tirones al aparecer cada enemigo
-  for (const o of [game.pool, game.items]) for (const k in o) { o[k].visible = true; o[k].count = 1; } camera(0.016); renderer.compile(scene, cam); renderer.render(scene, cam);
+  for (const o of [game.pool, game.items]) for (const k in o) { o[k].visible = true; o[k].count = 1; } game.ties.m.visible = game.extra.pool.visible = true; game.ties.m.count = 1; camera(0.016); renderer.compile(scene, cam); renderer.render(scene, cam);
   $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 380); requestAnimationFrame(t => { prev = t; frame(t); });
-  if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__dev = { cfg, map, game, world, town, app, save, ui, renderer, scene, cam, camera, pause: v => { paused = v; }, audio };
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__dev = { cfg, map, game, world, town, app, save, ui, renderer, scene, cam, camera, draw, pause: v => { paused = v; }, audio };
 }
 boot().catch(e => { console.error(e); $('loadT').textContent = t('No se pudo iniciar el juego. Recarga la página para volver a intentarlo.'); });

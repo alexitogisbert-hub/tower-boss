@@ -280,6 +280,12 @@ export const ENEMY_GEO = {
     const A = [0.9, 0.82]; b.box(0.42, 0.54, 0.06, '#c4813c', -0.42, 0.72, 0.3, { rx: -0.45, limb: A, c: 0.03 }); b.box(0.34, 0.43, 0.04, '#ffffff', -0.42, 0.72, 0.335, { rx: -0.45, limb: A, c: 0.01 }); b.box(0.16, 0.07, 0.07, STEEL, -0.42, 0.96, 0.23, { rx: -0.45, limb: A, c: 0.02 }); for (let i = 0; i < 3; i++) b.box(0.24, 0.035, 0.03, i ? '#8a93a5' : '#ff3b30', -0.42, 0.81 - i * 0.085, 0.325 + i * 0.041, { rx: -0.45, limb: A, c: 0 });
     return b.build();
   },
+  van() { // furgón blindado: solo cruza la plaza una vez por partida
+    const b = new B({ lod: 0.72 }); b.box(1.5, 1.3, 1.9, GOLD, 0, 1.04, -0.38, { c: 0.14, gloss: 0.6, glow: 0.12 }); b.box(1.4, 0.95, 0.95, '#ffe58a', 0, 0.87, 0.98, { c: 0.17, gloss: 0.6 }); b.box(1.16, 0.4, 0.97, '#7fd3ea', 0, 1.1, 1.0, { c: 0.07, glow: 0.35, line: false }); b.box(1.56, 0.22, 2.96, '#4a4152', 0, 0.38, 0.06, { c: 0.06 });
+    for (const s of [-1, 1]) { for (const z of [-0.85, 0.95]) { b.cyl(0.35, 0.35, 0.26, INK, s * 0.72, 0.35, z, { rz: PI / 2, seg: 14 }); b.cyl(0.16, 0.16, 0.28, '#ffffff', s * 0.72, 0.35, z, { rz: PI / 2, seg: 10, line: false }); } b.sph(0.12, '#fff6cf', s * 0.45, 0.62, 1.46, { seg: 8, glow: 1 }); b.cyl(0.4, 0.4, 0.06, '#ffffff', s * 0.76, 1.1, -0.4, { rz: PI / 2, seg: 18, line: false }); dollar(b, '#1c9d52', s * 0.81, 1.1, -0.4, 1, { ry: s * PI / 2, glow: 0.3 }); for (const z of [-1.1, 0.32]) b.box(0.08, 1.2, 0.09, '#a86b00', s * 0.76, 1.04, z, { c: 0.02, line: false }); }
+    b.cyl(0.32, 0.32, 0.08, '#a86b00', 0, 1.1, -1.35, { rx: PI / 2, seg: 16 }); b.box(0.5, 0.08, 0.06, '#ffffff', 0, 1.1, -1.41, { c: 0.02, line: false }); b.box(0.08, 0.5, 0.06, '#ffffff', 0, 1.1, -1.41, { c: 0.02, line: false }); b.sph(0.17, '#ff3b30', 0, 1.74, 0.2, { sy: 0.8, seg: 10, glow: 0.9 });
+    return b.build();
+  },
   brute() { // matón
     const b = new B({ lod: 0.72 }), sk = '#dd9464', R3 = '#ff3b30', H = [0.08, 1.6];
     for (const s of [-1, 1]) {

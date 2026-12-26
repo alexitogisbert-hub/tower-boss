@@ -1,5 +1,5 @@
 // Interfaz DOM: marcador, menú, mejoras y resultado.
-import { FLOORS, UPGRADES, MASTER, CARRIERS, BOSS_AT, INF, upCost, masterCost, news } from './config.js';
+import { FLOORS, UPGRADES, MASTER, CARRIERS, DRIFT, BOSS_AT, INF, upCost, masterCost, news } from './config.js';
 import { BOSSES, placeName, placeLight } from './places.js';
 import { money } from './game.js';
 import { audio } from './audio.js';
@@ -46,10 +46,12 @@ export class UI {
     $('share').onclick = async () => { audio.play('tap'); count('comparte'); const how = await this.sharer.send(); if (how === 'copied') { $('shareT').textContent = t('Enlace copiado'); clearTimeout(this.ctS); this.ctS = setTimeout(() => $('shareT').textContent = this.shareL, 2200); } };
     $('zPrev').onclick = () => this.pickZone(-1); $('zNext').onclick = () => this.pickZone(1);
     const box = $('opts'), flip = k => { this.save.d[k] = !this.save.d[k]; this.sound(); this.save.write(); audio.play('tap'); }; $('swMus').onclick = () => flip('quiet'); $('swSfx').onclick = () => flip('mute');
-    $('set').onclick = () => { audio.play('tap'); box.showModal(); }; $('optX').onclick = () => { audio.play('tap'); box.close(); }; box.onclick = e => { if (e.target === box) box.close(); };   // tocar fuera también cierra
+    $('set').onclick = () => { audio.play('tap'); this.pane(); box.showModal(); }; $('optX').onclick = () => { audio.play('tap'); box.close(); }; box.onclick = e => { if (e.target === box) box.close(); };   // tocar fuera también cierra
     $('tabs').onclick = e => { const k = e.target.closest('button')?.dataset.t; if (k) { this.open = !(PHONE.matches && this.open && k === this.tab); this.tab = k; audio.play('tap'); this.menu(); } };
     $('shut').onclick = () => this.shut(); PHONE.addEventListener('change', () => this.menu());
-    $('cards').onclick = e => { const b = e.target.closest('[data-buy]'); if (b) this.buy(b.dataset.buy, b.dataset.k, b); };
+    $('cards').onclick = e => { const b = e.target.closest('[data-buy]'), a = e.target.closest('.aim'); if (b) this.buy(b.dataset.buy, b.dataset.k, b); if (a) { audio.play('tap'); this.goto(a.dataset.tab, a.dataset.go); } };
+    $('eAim').onclick = e => { const a = e.target.closest('.aim'); if (!a) return; const { tab, go: k } = a.dataset; audio.play('tap'); this.skip(); this.wipe(() => { this.tab = tab; app.menu(true); this.goto(tab, k); }); };
+    this.transfer();
     document.addEventListener('click', e => { const b = e.target.closest?.('button'); if (b?.isConnected && !b.dataset.buy) boing(b); }); document.addEventListener('touchstart', () => {}, { passive: true });
     $('again').onclick = () => { audio.play('tap'); this.skip(); count('repite'); this.wipe(() => this.wasInf ? app.inf() : this.nextZone === CITY ? app.city(this.nextAt) : app.play(this.nextZone)); }; $('toMenu').onclick = () => { audio.play('tap'); this.skip(); this.wipe(() => { this.tab = 'up'; app.menu(!this.wasInf); }); };
     $('home').onclick = () => { audio.play('tap'); if (this.at === 'city') return app.city(app.here()); this.wipe(() => { app.menu(); }); };   // paseando, vuelve al mapa; desde el mapa, al menú
@@ -67,6 +69,16 @@ export class UI {
   }
   shut() { if (this.open && PHONE.matches) { this.open = false; audio.play('tap'); this.menu(); } }
 
+  /* ---- Llevarse la partida: un código para copiar aquí y pegar en otro móvil ---- */
+  // mode: '' los ajustes de siempre · 'in' pegar un código · 'out' copiarlo a mano, si el navegador no deja hacerlo solo
+  pane(mode = '', text = '') { const c = $('code'); $('opts').dataset.pane = mode; $('optT').textContent = t(mode === 'in' ? 'Importar' : mode === 'out' ? 'Exportar' : 'Ajustes'); c.value = text; c.readOnly = mode === 'out'; this.got = null; $('restore').disabled = true; $('codeT').className = ''; $('codeT').textContent = mode === 'in' ? t('Pega aquí el código que copiaste en el otro móvil') : mode === 'out' ? t('Copia este código y guárdalo') : ''; if (mode === 'out') c.select(); else if (mode && MOUSE.matches) c.focus(); }   // en el móvil el teclado no salta solo: taparía los botones
+  transfer() {
+    $('expo').onclick = async () => { audio.play('tap'); const code = this.save.code(), l = $('expo').lastElementChild; try { await navigator.clipboard.writeText(code); } catch { return this.pane('out', code); } l.textContent = t('¡Copiado!'); clearTimeout(this.ctE); this.ctE = setTimeout(() => { l.textContent = t('Exportar progreso'); }, 2200); };
+    $('impo').onclick = () => { audio.play('tap'); this.pane('in'); }; $('back').onclick = () => { audio.play('tap'); this.pane(); };
+    $('code').oninput = () => { if ($('opts').dataset.pane !== 'in') return; const v = $('code').value.trim(), g = this.got = v ? this.save.read(v) : null, m = $('codeT'); $('restore').disabled = !g; m.className = g ? 'ok' : v ? 'bad' : ''; m.textContent = g ? t('Partida con {} y nivel {}. Sustituye a la que tienes aquí, con {}', money(g.capital), Math.min(g.zone + 1, CITY), money(this.save.d.capital)) : v ? t('Este código no vale: está cortado o no es de Tower Boss') : t('Pega aquí el código que copiaste en el otro móvil'); };
+    $('restore').onclick = () => { if (!this.got) return; const g = this.got; this.got = null; $('opts').close(); this.wipe(() => { this.save.restore(g); audio.play('buy', 2); boing($('capital')); sparks($('capital'), 18, 1.4); }); };
+  }
+
   /* ---- Menú y mejoras ---- */
   // Las mejoras salen poco a poco: tres al empezar y el resto al superar niveles. Lo ya comprado se ve siempre
   shown(k) { const d = this.save.d; return (UPGRADES[k].from || 0) <= d.zone || d.lvl[k] > 0; }
@@ -74,6 +86,18 @@ export class UI {
   bizs() { const d = this.save.d; return Object.keys(FLOORS).filter(k => (d.mast[k] || 0) < MASTER.max).map(k => this.has(k) ? masterCost(k, d.mast[k] || 0) : FLOORS[k].unlock); }
   has(k) { return !FLOORS[k].unlock || this.save.d.biz.includes(k); }
   afford(tab) { const d = this.save.d, cost = tab === 'up' ? this.ups() : tab === 'biz' ? this.bizs() : Object.keys(CARRIERS).filter(k => !d.owned.includes(k)).map(k => CARRIERS[k].cost); return cost.some(c => c <= d.capital); }
+  // Lo próximo que merece la pena: el negocio o portador que toca, en cuanto queda a tiro; mientras tanto, la mejora básica más barata
+  next() {
+    const d = this.save.d, by = (a, b) => a.cost - b.cost, lvl = o => d.lvl[o] || 0, big = [...Object.keys(FLOORS).filter(k => !this.has(k)).map(k => ({ tab: 'biz', k, cost: FLOORS[k].unlock, name: FLOORS[k].name })), ...Object.keys(CARRIERS).filter(k => !d.owned.includes(k)).map(k => ({ tab: 'car', k, cost: CARRIERS[k].cost, name: CARRIERS[k].name }))].sort(by)[0];
+    const small = ['steel', 'power', 'health', 'income'].filter(k => this.shown(k) && lvl(k) < UPGRADES[k].max).map(k => ({ tab: 'up', k, cost: upCost(k, lvl(k)), name: `${UPGRADES[k].name} ${lvl(k) + 1}` })).sort(by)[0], mast = Object.keys(FLOORS).filter(k => this.has(k) && (d.mast[k] || 0) < MASTER.max).map(k => ({ tab: 'biz', k, cost: masterCost(k, d.mast[k] || 0), name: `${FLOORS[k].name} ${(d.mast[k] || 0) + 1}` })).sort(by)[0];
+    return big && (d.capital >= big.cost * 0.35 || !small) ? big : small || mast || null;
+  }
+  // Tira con ese objetivo y lo que falta. Al tocarla te lleva a él; comprar se compra siempre en su botón
+  aimRow() {
+    const g = this.next(); if (!g) return ''; const c = this.save.d.capital, ok = c >= g.cost; if (g.tab !== 'up') this.thumbs ||= this.app.thumbs(); const ic = g.tab === 'up' ? `<svg class="ic" aria-hidden="true"><use href="#u-${g.k}"/></svg>` : `<img class="ic" alt="" src="${this.thumbs?.[g.k] || ''}">`;
+    return `<button class="aim${ok ? ' ok' : ''}" data-tab="${g.tab}" data-go="${g.k}">${ic}<span><b>${t('Siguiente: {}', g.name)}</b><i><i style="width:${Math.round(Math.min(1, c / g.cost) * 100)}%"></i></i></span><em>${ok ? t('¡Ya te llega!') : t('Te faltan {}', money(g.cost - c))}</em></button>`;
+  }
+  goto(tab, k) { this.open = true; this.tab = tab; this.menu(); const c = $('cards').querySelector(`[data-card="${k}"]`); if (!c) return; c.scrollIntoView({ block: 'center' }); anim(c, [{ backgroundColor: '#ffcf1f' }, { backgroundColor: 'rgba(255,207,31,0)' }], 1100); pop(c.querySelector('.ic'), 1.35, -10); }
   menu() {
     const d = this.save.d, z = d.sel, open = this.open || !PHONE.matches, seen = !$('menu').hidden, panel = $('menu').querySelector('.panel'), y0 = panel.getBoundingClientRect().top, was = $('menu').classList.contains('open'), fresh = seen && open && (!was || this.shownTab !== this.tab); cancelAnimationFrame(this.rolling); $('menu').classList.toggle('open', open); $('capital').textContent = money(d.capital); $('zName').textContent = z === CITY ? t('Tu ciudad') : placeName(z); $('play').textContent = t(z === CITY ? 'Entrar' : 'Jugar'); $('zBest').textContent = z === CITY ? this.cityLine() : `${t('Nivel {}', z + 1)} · ${d.best[z] ? t('Récord {}', money(d.best[z])) : placeLight(z) || t(news(z))}`; $('infBest').textContent = d.inf ? t('Récord {} m', d.inf) : t('Sin tope de pisos'); $('zPrev').disabled = z === 0; $('zNext').disabled = z >= d.zone;
     for (const b of $('tabs').children) { const on = open && b.dataset.t === this.tab; b.classList.toggle('on', on); b.setAttribute('aria-expanded', on); b.classList.toggle('dot', !on && this.afford(b.dataset.t)); }
@@ -81,7 +105,7 @@ export class UI {
     const row = (k, icon, name, lvl, text, action, cls = '') => `<div class="card ${cls}" data-card="${k}">${icon}<div><b>${name}${lvl ? ` <i>${lvl}</i>` : ''}</b><p>${text}</p></div>${action}</div>`; let h = '';
     if (this.tab === 'up') for (const k in UPGRADES) { if (!this.shown(k)) continue; const u = UPGRADES[k], l = d.lvl[k] || 0; h += row(k, `<svg class="ic"><use href="#u-${k}"/></svg>`, u.name, `${l}/${u.max}`, u.desc + (l && u.fmt ? `: <em>${num(u.fmt(l))}</em>` : ''), l >= u.max ? tag('Máximo') : btn('up', k, upCost(k, l))); }
     if (this.tab === 'up' && Object.keys(UPGRADES).some(k => !this.shown(k))) h += `<p class="more"><svg><use href="#i-lock"/></svg>${t('Supera el nivel {} y salen más mejoras', d.zone + 1)}</p>`;
-    if (this.tab !== 'up') this.thumbs ||= this.app.thumbs();
+    if (this.tab !== 'up') this.thumbs ||= this.app.thumbs(); if (open && this.tab !== 'car') h = this.aimRow() + h;
     if (this.tab === 'biz') for (const k in FLOORS) { const f = FLOORS[k], l = d.mast[k] || 0, own = this.has(k); h += row(k, `<img class="ic" alt="" src="${this.thumbs?.[k] || ''}">`, f.name, own ? `${l}/${MASTER.max}` : '', own && l ? `${f.desc} <em>${num(`+${Math.round(l * MASTER.per * 100)} %`)}</em>` : f.desc, !own ? btn('biz', k, f.unlock, 'Abrir') : l >= MASTER.max ? tag('Máximo') : btn('mast', k, masterCost(k, l), 'Subir'), own ? '' : 'lock'); }
     if (this.tab === 'car') for (const k in CARRIERS) { const c = CARRIERS[k]; h += row(k, `<img class="ic" alt="" src="${this.thumbs?.[k] || ''}">`, c.name, t('Hasta {} pisos', c.cap), c.desc, d.carrier === k ? tag('En uso') : d.owned.includes(k) ? `<button class="buy" data-buy="use" data-k="${k}">${t('Usar')}</button>` : btn('car', k, c.cost)); }
     const box = $('cards'); box.className = this.tab; const y = this.shownTab === this.tab ? box.scrollTop : 0; box.innerHTML = h; box.scrollTop = y; this.shownTab = this.tab;
@@ -109,6 +133,7 @@ export class UI {
   hud(g) {
     const c = Math.floor(g.cash); if (this.set('cash', money(c)) && c > this.shownCash) { const e = $('cash'); e.classList.add('up'); clearTimeout(this.ct); this.ct = setTimeout(() => e.classList.remove('up'), 90); } this.shownCash = c;
     this.set('val', g.inf ? (g.state === 'dead' ? g.metres : g.n * INF.floor) + ' m' : money(g.value)); if (g.inf) { this.width('goalFill', Math.min(1, g.n * INF.floor / g.goal.at)); this.set('goalT', t(g.goal.kind === 'reto' ? 'Reto: {} m' : g.goal.kind === 'best' ? 'Récord: {} m' : 'Siguiente: {} m', g.goal.at)); }
+    const hot = g.hot > 0; if (hot !== this.hotOn) { this.hotOn = hot; $('x2').hidden = !hot; if (hot) pop($('x2'), 1.5, -8); } if (hot) this.width('x2Fill', g.hot / DRIFT.last);
     this.pacts(g); if (!!g.raid !== this.raidOn) { this.raidOn = !!g.raid; $('track').classList.toggle('raid', this.raidOn); }
     if (this.set('flo', g.inf ? g.n : `${g.n}/${g.cap}`)) { if (g.n > (this.shownN || 0)) pop($('flo').parentNode, 1.28); this.shownN = g.n; } this.width('hpFill', g.hp / g.maxHp); this.width('trackFill', Math.min(1, g.t / BOSS_AT)); const low = g.hp < g.maxHp * 0.35; if (low !== this.low) { this.low = low; document.querySelector('.hp').classList.toggle('low', low); }
     const vig = Math.max(g.hurtF * 0.8, low && g.state === 'play' ? 0.35 + 0.2 * Math.sin(g.clock * 6) : 0); if (Math.abs(vig - (this.vig || 0)) > 0.02) { this.vig = vig; $('vig').style.opacity = vig.toFixed(2); }
@@ -127,7 +152,9 @@ export class UI {
   hint() { this.hintOn = true; this.h2 = false; $('hint').hidden = false; $('hintT').textContent = t(MOUSE.matches ? 'Muévete con las flechas o arrastrando el ratón' : 'Arrastra el dedo para correr'); $('hint').classList.remove('top'); }
   // En el móvil avisos y gritos comparten la franja bajo el marcador: nunca tapan la torre ni se pisan
   banner(a, b, cls = '') { clearTimeout(this.bt); const w = PHONE.matches && cls !== 'win' ? (this.sh || 0) + 1250 - performance.now() : 0; if (w > 0) this.bt = setTimeout(() => this.put(a, b, cls), w); else this.put(a, b, cls); }
-  put(a, b, cls) { const e = $('banner'); e.firstElementChild.textContent = a; e.lastElementChild.textContent = b || ''; e.lastElementChild.style.display = b ? '' : 'none'; again(e, cls); }
+  // Aviso corto en esa misma franja. Si está ocupada no insiste: devuelve false y ya saldrá la próxima vez
+  tip(a, b) { const t = performance.now(); if (t - this.sh < 1250 || t - this.bn < 1700) return false; this.put(a, b, 'tip'); return true; }
+  put(a, b, cls) { this.bn = performance.now(); const e = $('banner'); e.firstElementChild.textContent = a; e.lastElementChild.textContent = b || ''; e.lastElementChild.style.display = b ? '' : 'none'; again(e, cls); }
   hush() { clearTimeout(this.bt); $('banner').className = ''; }
   shout(s, cls) { if (PHONE.matches) $('banner').className = ''; this.sh = performance.now(); const e = $('shout'); e.textContent = s; again(e, cls); }
   /* ---- Contratos entre rondas ---- */
@@ -165,7 +192,7 @@ export class UI {
     else { if (T10 && !d.city) { d.city = newCity(planted(r.floors, r.value)); d.city.fresh = { i: 0, first: true }; } if (r.win && r.zone === d.zone) d.zone++; this.nextZone = r.win ? r.zone + 1 : r.zone; if (r.win) d.sel = Math.min(d.zone, r.zone + 1); } this.save.write();
     $('eTitle').textContent = r.land ? r.win ? old ? t('¡Revancha ganada!') : t('¡{} es tuya!', name) : t('En bancarrota') : r.win ? t('¡Nivel {} superado!', r.zone + 1) : t('En bancarrota'); $('eValT').textContent = t(r.win ? 'Valor de tu torre' : 'Valor al caer'); $('eNext').hidden = !r.win && !r.land;
     $('eNext').textContent = r.land ? old ? better ? t('Esta torre es mejor: se queda en {}', name) : r.win ? t('En {} sigue tu mejor torre', name) : t('{} sigue siendo tuya', name) : r.win ? t('Tu torre se queda allí y te da dinero') : t('Has caído en la ronda {} de {}. El sitio ya está pagado', r.raid.r, ROUNDS) : T10 ? t('Se abre la valla: ahora el mapa es tuyo') : t('Nivel {}: {}', r.zone + 2, `${placeName(r.zone + 1)}. ${placeLight(r.zone + 1) || t(news(r.zone + 1))}`); $('eKeepRow').hidden = r.win; $('eRec').hidden = true; $('again').textContent = t(r.win ? (r.land || T10 ? 'Ver mi ciudad' : 'Siguiente nivel') : r.land ? 'Volver al mapa' : 'Otra más'); $('toInf').textContent = t(this.refight ? 'Otra vez' : 'Torre infinita');
-    const L = r.raid?.deals || []; $('eDeals').hidden = !L.length; $('eDeals').innerHTML = L.map(k => `<span><svg aria-hidden="true"><use href="#${DEALS[k].icon}"/></svg>${t(DEALS[k].name)}</span>`).join('');
+    $('eAim').innerHTML = this.aimRow(); const L = r.raid?.deals || []; $('eDeals').hidden = !L.length; $('eDeals').innerHTML = L.map(k => `<span><svg aria-hidden="true"><use href="#${DEALS[k].icon}"/></svg>${t(DEALS[k].name)}</span>`).join('');
     $('eStats').innerHTML = [['Pisos', r.stats.max], ['Perdidos', r.stats.lost], ['Salvados', r.stats.saved], ['Derribados', r.stats.kills]].map(([a, b]) => `<li><b>${b}</b>${t(a)}</li>`).join('');
     const st = $('eStack'); st.className = r.floors.length > 12 ? 'many' : ''; st.innerHTML = r.floors.length ? '' : `<p>${r.win ? t('Sin torre, pero con lo puesto. También vale.') : epitaph(r)}</p>`; $('eGain').textContent = '+$0'; $('eVal').textContent = '$0'; this.screen('end');
     clearInterval(this.iv); const t0 = performance.now(); let shown = 0; this.fin = () => { clearInterval(this.iv); $('eVal').textContent = money(r.value); $('eGain').textContent = '+' + money(gain); $('eRec').hidden = !rec; this.fin = null; if (!$('end').hidden) { pop($('eGain'), 1.22); if (rec) { pop($('eRec'), 1.35, -6); sparks($('eGain'), 20, 1.7); } } };

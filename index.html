@@ -56,6 +56,8 @@
   <symbol id="u-whip" viewBox="0 0 24 24"><path d="M12 4V0l8 6-8 6V8a5.500 5.500 0 1 0 5.500 5.500h4A9.500 9.500 0 1 1 12 4Z"/></symbol>
   <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 1 22 11.500h-6V16H8v-4.500H2ZM8 18h8v4H8Z"/></symbol>
   <symbol id="i-man" viewBox="0 0 24 24"><path d="M2 1h20v4.500H2ZM12 7a3 3 0 1 1 0 6 3 3 0 0 1 0-6ZM4 7h3v4.200L9.500 14h5L17 11.200V7h3v5.500l-4 4V23h-3v-4.500h-2V23H8v-6.500l-4-4Z"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M12 1 19 8.500h-4.500V15h-5V8.500H5ZM3 14h3.500v5h11v-5H21v8.500H3Z"/></symbol>
+  <symbol id="i-in" viewBox="0 0 24 24"><path d="M12 16 5 8.500h4.500V1h5v7.500H19ZM3 14h3.500v5h11v-5H21v8.500H3Z"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><path d="M18 1.500a4 4 0 1 1-2.900 6.700L9 11.300a4 4 0 0 1 0 1.400l6.100 3.100a4 4 0 1 1-1.200 2.500l-6.300-3.200a4 4 0 1 1 0-6.200l6.300-3.200A4 4 0 0 1 18 1.500Z"/></symbol>
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M12 1.500 23 11.500h-3V22h-5.500v-7h-5v7H4V11.500H1Z"/></symbol>
   <symbol id="i-map" viewBox="0 0 24 24"><path d="M12 1a7 7 0 0 1 7 7c0 3.200-2.700 6.600-7 11-4.300-4.400-7-7.800-7-11a7 7 0 0 1 7-7Zm0 4.300a2.700 2.700 0 1 0 0 5.400 2.700 2.700 0 0 0 0-5.400ZM5.500 16.500l2 2.200L6 20h12l-1.500-1.300 2-2.200L23 23H1Z"/></symbol>
@@ -74,7 +76,7 @@
   <div class="track boss goal" id="goal" hidden><i id="goalFill"></i><b id="goalT"></b></div>
   <div class="track boss" id="bossBar" hidden><i id="bossFill"></i><b id="bossName"></b></div>
   <div class="row">
-    <div><div class="cash" id="cash">$0</div><div class="hp"><svg><use href="#i-heart"/></svg><span><i id="hpFill"></i></span></div></div>
+    <div><div class="purse"><div class="cash" id="cash">$0</div><b id="x2" hidden>×2<i><i id="x2Fill"></i></i></b></div><div class="hp"><svg><use href="#i-heart"/></svg><span><i id="hpFill"></i></span></div></div>
     <div class="tw"><b id="val">$0</b><span><svg><use href="#i-tower"/></svg><em id="flo">0/12</em></span></div>
   </div>
   <div id="pacts"></div>
@@ -120,6 +122,8 @@
   <h2 id="optT">Ajustes</h2>
   <button class="sw" id="swMus" role="switch"><svg><use href="#i-note"/></svg><span>Música</span><i></i></button>
   <button class="sw" id="swSfx" role="switch"><svg><use href="#i-on"/></svg><span>Sonidos</span><i></i></button>
+  <div class="duo"><button id="expo" class="alt"><svg><use href="#i-out"/></svg><span>Exportar progreso</span></button><button id="impo" class="alt"><svg><use href="#i-in"/></svg><span>Importar progreso</span></button></div>
+  <div id="codeBox"><p id="codeT" role="status"></p><textarea id="code" rows="4" spellcheck="false" autocomplete="off" autocapitalize="off" aria-labelledby="optT"></textarea><div class="duo"><button id="back" class="alt">Volver</button><button id="restore" class="alt" disabled>Restaurar</button></div></div>
 </div></dialog>
 <main id="end" hidden>
   <section class="panel">
@@ -132,6 +136,7 @@
     <ul id="eStats"></ul>
     <p id="eNext" hidden></p>
     <p id="eDeals" hidden></p>
+    <div id="eAim"></div>
     <button id="share" class="go"><svg><use href="#i-share"/></svg><span id="shareT"></span></button>
     <button id="again" class="go">Otra más</button>
     <div class="duo"><button id="toMenu" class="alt">Mejoras</button><button id="toInf" class="alt">Torre infinita</button></div>

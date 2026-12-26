@@ -85,6 +85,7 @@ export const ENEMIES = {
   bomb:      { hp: 26,  spd: 4.7, r: 0.55, dmg: 16, kick: 10,  cash: 7,  scale: 1.15, bomb: true },
   thief:     { hp: 60,  spd: 5.6, r: 0.5,  dmg: 0,  kick: 1.5, cash: 10, scale: 1.15, thief: true },
   mono:      { hp: 30,  spd: 5.2, r: 0.45, dmg: 0,  kick: 3.2, cash: 7,  scale: 1.1, climb: true },   // trepa a la torre y la zarandea
+  van:       { hp: 190, spd: 4.4, r: 1.15, dmg: 10, kick: 6,  cash: 0,  scale: 1.15, big: true, van: true },   // solo sale como sorpresa: cruza la plaza y se va
   brute:     { hp: 170, spd: 2.5, r: 1.0,  dmg: 20, kick: 13,  cash: 25, scale: 1.2, big: true },
 };
 export const BOSS = [
@@ -99,6 +100,17 @@ export const MIX = [
   ['rival', 5, 0, 0], ['gang', 3, 1, 0], ['brute', 0.5, 2, 0],
   ['inspector', 1.8, 1, 1], ['case', 1.8, 1, 2], ['bomb', 1.5, 1, 3], ['thief', 0.8, 1, 5],
 ];
+// Derrape: con la torre torcida a más de 'at' de su límite durante 'secs' segundos, los billetes que recoges valen 'mul' veces más durante 'last'.
+// Al bambolearse pasa por el centro en cada vaivén: 'gap' es lo que puede estar derecha sin que se corte la cuenta
+export const DRIFT = { at: 0.65, gap: 0.4, secs: 1.8, last: 5, mul: 2, rest: 2 };
+// Combos, derrape y sorpresas dan ventaja: desde el nivel 2 los enemigos aguantan este tanto más, para que ganar cueste parecido a antes
+export const TOUGH = 1.15;
+// Sorpresas de mitad de partida. secs: lo que duran · pay: lo que reparten, en cafés al precio del momento
+export const EVENTS = {
+  rain: { name: '¡Llueven billetes!', sub: 'Corre a por ellos',            secs: 7,  pay: 4, n: 64 },
+  van:  { name: '¡Furgón blindado!',  sub: 'Reviéntalo antes de que escape', secs: 14, pay: 8 },
+  dark: { name: '¡Apagón!',           sub: 'A oscuras sueltan el doble',   secs: 10 },
+};
 export const WIND_AT = 4, SAFES_AT = 6, ELITE_AT = 7, TWIN_AT = 8;   // nivel (desde 0) en que entra cada peligro
 export const NEWS = ['Don Fajardo quiere su parte', 'Llega la inspección', 'Maletines con muelles', 'Bombas con patas', 'Se levanta viento', 'Carteristas sueltos', 'Caen cajas fuertes', 'Matones bañados en oro', 'Dos jefes a la vez'];
 export const news = z => NEWS[z] || 'Todo junto y sin descanso';
