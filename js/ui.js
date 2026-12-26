@@ -145,16 +145,20 @@ export class UI {
     if (this.set('flo', g.inf ? g.n : `${g.n}/${g.cap}`)) { if (g.n > (this.shownN || 0)) pop($('flo').parentNode, 1.28); this.shownN = g.n; } this.width('hpFill', g.hp / g.maxHp); this.width('trackFill', Math.min(1, g.t / BOSS_AT)); const low = g.hp < g.maxHp * 0.35; if (low !== this.low) { this.low = low; document.querySelector('.hp').classList.toggle('low', low); }
     const vig = Math.max(g.hurtF * 0.8, low && g.state === 'play' ? 0.35 + 0.2 * Math.sin(g.clock * 6) : 0); if (Math.abs(vig - (this.vig || 0)) > 0.02) { this.vig = vig; $('vig').style.opacity = vig.toFixed(2); }
     if (this.hintOn && (g.t > 9 || g.n > 0)) { this.hintOn = false; $('hint').hidden = true; } else if (this.hintOn && hypot(g) > 2 && !this.h2) { this.h2 = true; $('hintT').textContent = t('Golpea y pisa el círculo para construir'); $('hint').classList.add('top'); }
-    this.whipTip(g);
+    this.guide(g);
   }
   // En la ciudad solo se ve tu capital, que sube y baja a la vista
   cityHud(g) { const d = this.save.d; const c = d.capital; this.cityC = this.cityC === undefined || Math.abs(c - this.cityC) < 2 ? c : this.cityC + (c - this.cityC) * 0.22; const v = Math.round(this.cityC); if (this.set('cash', money(v)) && v > this.shownCash) { const e = $('cash'); e.classList.add('up'); clearTimeout(this.ct); this.ct = setTimeout(() => e.classList.remove('up'), 90); } this.shownCash = v; }
-  // Aviso del latigazo: sale siempre que llevas más de media vuelta seguida (0,6; un cambio de sentido no llega). Hasta que das el primero, además, 14 s al tener dos pisos. El aro se llena con la carga
-  whipTip(g) {
+  // Aviso del latigazo: sale siempre que llevas más de media vuelta seguida (0,6; un cambio de sentido no llega). Hasta que das el primero, además, 14 s al tener dos pisos. El aro se llena con la carga.
+  // El del derrape, igual: sale cuando la torre ya lleva un rato torcida (las chispas de los pies), dice cómo seguir y, al lograrlo, qué se gana
+  guide(g) {
     const d = this.save.d; if (g.stats.whips && !d.whip) { d.whip = true; this.save.write(); }
-    const can = g.state === 'play' && g.n > 1 && !g.k.noWhip, teach = can && !d.whip && !g.boss; if (teach) this.latAt ||= g.t; const on = can && (g.charged || g.chargeK > (this.latK ? 0.12 : 0.6) || (teach && g.t - this.latAt < 14)), go = on && g.charged, k = on ? go ? g.input.k ? 3 : 2 : 1 : 0;
-    if (k !== this.latK) { this.latK = k; $('lat').hidden = !k; $('lat').classList.toggle('ya', go); if (k) { $('latB').textContent = t(go ? '¡Ahora!' : 'Latigazo'); $('latT').textContent = t(go ? k > 2 ? 'Suelta las teclas' : 'Suelta el dedo' : 'Corre en círculo sin parar'); } if (go) pop($('lat').firstElementChild, 1.4); }
-    if (on) $('latR').style.strokeDashoffset = 100 - Math.round((g.chargeK || 0) * 100);
+    const live = g.state === 'play', can = live && g.n > 1 && !g.k.noWhip, teach = can && !d.whip && !g.boss; if (teach) this.latAt ||= g.t; const ch = can ? g.chargeK || 0 : 0; this.spinOn = ch > (this.spinOn ? 0.12 : 0.6);
+    // correr en círculo también tuerce la torre: si se está cargando el latigazo, manda el latigazo. Y si hay un cartel en la franja, el derrape espera
+    const free = live && performance.now() - this.bn > 2000;
+    const k = can && g.charged ? g.input.k ? 3 : 2 : this.spinOn ? 1 : free && g.hot > DRIFT.last - 2 ? 5 : free && g.n > 2 && !g.sim.whip && (this.latK === 4 ? g.drift > 0.05 || g.clock - this.drAt < 0.9 : g.drift > 0.3 && g.sim.tension > DRIFT.at && Math.abs(g.spin) < 1.2) ? 4 : teach && g.t - this.latAt < 14 ? 1 : 0;
+    if (k !== this.latK) { this.latK = k; this.drAt = g.clock; const c = $('lat').classList, go = k > 1 && k !== 4; $('lat').hidden = !k; c.toggle('ya', go); c.toggle('dr', k > 3); if (k) { $('latB').textContent = t(go ? '¡Ahora!' : k > 3 ? 'Derrape' : 'Latigazo'); $('latT').textContent = t(['', 'Corre en círculo sin parar', 'Suelta el dedo', 'Suelta las teclas', 'Aguanta la torre torcida', 'Los billetes valen el doble'][k]); } if (go) pop($('lat').firstElementChild, 1.4); }
+    if (k) $('latR').style.strokeDashoffset = 100 - Math.round((k === 5 ? 1 : k === 4 ? g.drift : ch) * 100);
   }
   hint() { this.hintOn = true; this.h2 = false; $('hint').hidden = false; $('hintT').textContent = t(MOUSE.matches ? 'Muévete con las flechas o arrastrando el ratón' : 'Arrastra el dedo para correr'); $('hint').classList.remove('top'); }
   // En el móvil avisos y gritos comparten la franja bajo el marcador: nunca tapan la torre ni se pisan

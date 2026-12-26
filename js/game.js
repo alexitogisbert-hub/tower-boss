@@ -488,7 +488,6 @@ export class Game {
     this.lean = S.tension > DRIFT.at ? DRIFT.gap : this.lean - dt; this.drift = clamp(this.drift + (this.lean > 0 ? dt : -dt * 1.5) / DRIFT.secs, 0, 1); const k = this.drift;
     if (k > 0.25 && Math.random() < dt * 55) { const a = Math.atan2(-this.vz, -this.vx) + rnd(-0.6, 0.6), v = rnd(2, 5); this.fx.glow.add({ x: this.x + Math.cos(a) * 0.5, y: 0.15, z: this.z + Math.sin(a) * 0.5, vx: Math.cos(a) * v, vy: rnd(1, 3.5), vz: Math.sin(a) * v, c: k > 0.65 ? '#ff9a2e' : '#7fd8ff', s: 0.1 + k * 0.1, life: rnd(0.2, 0.4), g: 12 }); }
     if (k < 1) return; this.drift = 0; this.hot = DRIFT.last; this.driftCd = DRIFT.last + DRIFT.rest; this.stats.drifts++; audio.play('drift'); buzz([15, 25, 40]); this.fx.ring(this.x, this.z, 4.5, '#ffc21a', 0.45); this.fx.sparks(this.x, 0.4, this.z, 22, '#ffb03a', 9, 0.17); const t = this.tip(); this.fx.num.add(tr('¡DERRAPE!'), t[0], t[1] + 1, t[2], { c: '#ffc21a', s: 1.05, life: 1.3 });
-    if (!this.told.has('drift') && this.ui.tip(tr('¡Derrape!'), tr('Unos segundos, los billetes valen el doble'))) this.told.add('drift');
   }
 
   /* ---------- Bucle ---------- */
