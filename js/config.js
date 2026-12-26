@@ -9,6 +9,7 @@ export const PLAYER = {
 
 export const BOSS_AT = 135;       // el jefe entra en el 2:15
 export const WAVE_LEN = 22.5;     // 6 oleadas encadenadas hasta el jefe
+export const ROUND_LEN = BOSS_AT / 2;   // asalto a un barrio: las seis oleadas se reparten en dos rondas y la tercera es la del jefe
 export const DEATH_KEEP = 0.25;   // parte del valor que se cobra al morir
 export const LOOSE_TIME = 5;      // segundos que aguanta un piso caído
 export const MAX_LVL = 3;

@@ -1,4 +1,4 @@
-// Paseo por tu ciudad: sin enemigos ni reloj. Se cobra al pasar, se compra pisando y se pelea entrando en el círculo rojo.
+// Tu ciudad en calma: sin enemigos ni reloj. Lo normal es verla desde el mapa (map.js); quien quiere puede bajar a pasear: se cobra al pasar, se compra pisando y se pelea entrando en el círculo rojo.
 import * as T from '../lib/three.module.min.js';
 import { canvasTex, clamp, rnd, pick } from './gfx.js';
 import { LANDS, bank, cap, collect, upPrice, UP_MAX, unpack, pack } from './lands.js';
@@ -17,26 +17,24 @@ export class Stroll {
   get d() { return this.g.save.d; }
   get town() { return this.g.world; }
 
-  // at: zona donde apareces · drop: vienes de ganarla y tu torre cae ahora del cielo
-  enter(at, drop) {
-    this.clear(); this.at = at; this.t = 0; this.peek = null; this.acts = []; const w = this.town; this.drop = drop;
-    if (drop && w.pop) { const [X, Z] = w.at(at); w.pop.done = () => this.landed(at); this.look(X + PLANT[0] + 3.2, Z + PLANT[1] + 5, 3.6, w.zones[at].tw.userData.top); this.peek.k = 1; } else { this.drop = false; this.pads3(); }
-    this.near = at; if (!this.drop && w.next >= 0) this.acts.push([0.5, () => this.ahead(1.1)]);
+  // at: zona donde apareces · drop: vienes de ganarla y tu torre cae ahora del cielo · map: se mira desde el mapa, sin círculos ni flecha
+  enter(at, drop, map) {
+    this.clear(); this.map = map; this.at = at; this.t = 0; this.peek = null; this.acts = []; const w = this.town; this.drop = drop;
+    if (drop && w.pop) w.pop.done = () => this.landed(at); else { this.drop = false; this.pads3(); }
+    this.near = at; if (!this.map && w.next >= 0) this.acts.push([0.5, () => this.ahead(1.1)]);
   }
   clear() { this.off = false; this.bosses = []; for (const p of this.pads) this.remove(p); this.pads = []; this.peek = null; this.acts = []; }
-  look(x, z, t, h = 0) { this.peek = { x, z, t, h, k: 0 }; }   // la cámara va a verlo y vuelve. h: altura que tiene que caber
+  look(x, z, t) { if (!this.map) this.peek = { x, z, t, k: 0 }; }   // la cámara va a verlo y vuelve
   // Enseña por dónde se sale hacia el sitio en venta, sin irse hasta allí
   ahead(t) { const g = this.g, w = this.town, [a, b] = w.toward(g.x, g.z, w.lot.x, w.lot.z), d = hyp(a - g.x, b - g.z) || 1, k = Math.min(30, d + 8) / d; this.look(g.x + (a - g.x) * k, g.z + (b - g.z) * k, t); }
   after(s, go) { this.acts.push([this.t + s, go]); }
 
   /* ---- Lo que pasa ---- */
-  landed(i) { // la torre ganada se queda plantada
+  landed(i) { // la torre ganada se queda plantada y el mapa sube y va al barrio siguiente
     const g = this.g, w = this.town, [X, Z] = w.at(i), x = X + PLANT[0], z = Z + PLANT[1], top = w.zones[i].tw.userData.top; g.shake = 0.9; audio.play('land'); audio.play('crash'); audio.play('crown'); buzz([40, 40, 120]);
     g.fx.boom(x, 0.3, z, 5, '#ffd21f'); g.fx.ring(x, z, 9, '#ffffff', 0.6); g.fx.smoke(x, 0.4, z, 14, '#ffffff', 7, 1.2); for (let k = 0; k < 4; k++) this.after(0.25 + k * 0.3, () => { g.fx.firework(x + rnd(-4, 4), top + rnd(0, 4), z + rnd(-1, 2), pick(COL)); audio.play('firework'); });
-    if (!w.locked) { g.ui.banner(tr('Torre nueva'), tr('Mejor que la que había'), 'level'); this.drop = false; return this.pads3(); }
-    g.ui.banner(tr('Tu torre se queda aquí'), tr('Y te da dinero aunque no juegues'), 'level'); this.pads3();
-    if (w.next < 0) return this.after(2.2, () => { this.drop = false; if (w.front < 0) g.ui.banner(tr('La ciudad es tuya'), tr('Entera. De punta a punta'), 'level'); });
-    const [a, b] = w.gate(w.lot.j, w.lot.i); this.after(2.1, () => this.look(a, b - 9, 2.4)); this.after(2.8, () => { w.unlock(); g.shake = 0.6; audio.play('crash'); g.fx.burst(a, 0.8, b, 34, ['#ff7a2f', '#ffffff', '#ffd21f', '#9a5a2c'], 9, 0.4); g.fx.smoke(a, 0.4, b, 12, '#ffffff', 5, 1); this.drop = false; g.ui.banner(tr('Se abre la valla'), tr('Sal a la calle: hay sitios en venta'), 'level'); });
+    const end = () => { this.drop = false; this.done?.(); }; this.pads3(); if (!w.locked) { g.ui.banner(tr('Torre nueva'), tr('Mejor que la que había'), 'level'); return this.after(1.6, end); }
+    g.ui.banner(tr('Tu torre se queda aquí'), tr('Y te da dinero aunque no juegues'), 'level'); this.after(2, () => { w.unlock(); end(); if (w.next < 0 && w.front < 0) g.ui.banner(tr('La ciudad es tuya'), tr('Entera. De punta a punta'), 'level'); });
   }
   bought() { // pagado: la puerta salta por los aires y el jefe cae en la plaza
     const g = this.g, w = this.town, i = w.next, { x, z, dx, dz } = w.lot, Z = w.build(), X = x + dx * 3.6, Y = z + dz * 3.6; g.save.d.city.paid = 0; g.save.write(); g.shake = 1; audio.play('buy', 2); audio.play('boom'); audio.play('crash'); audio.play('win'); buzz([60, 40, 60, 40, 160]); this.clear();
@@ -51,6 +49,7 @@ export class Stroll {
   /* ---- Círculos ---- */
   pads3() {
     for (const p of this.pads) this.remove(p); this.pads = []; const w = this.town, c = this.d.city;
+    if (this.map) { if (w.front >= 0) this.guard(...w.at(w.front)); return; }
     if (w.lot && !this.d.city.built) this.pad('lot', w.lot.x, w.lot.z, '#ffd21f', 2.6, { cost: LANDS[w.lot.i].price });
     if (w.front >= 0) { const [X, Z] = w.at(w.front); this.pad('boss', X, Z, '#ff3b30', 4.4, {}); this.guard(X, Z); }
     c.z.forEach((z, i) => { const [X, Z] = w.at(i); if (i) this.pad('again', X, Z, '#ff3b30', 1.7, { i }); if (z.up < UP_MAX) this.pad('up', X + RISE[0], Z + RISE[1], '#4dff7a', 1.45, { i }); this.pad('pile', X + PILE[0], Z + PILE[1], '#38c96b', 0, { i }); });
@@ -86,8 +85,8 @@ export class Stroll {
 
   update(dt) {
     this.t += dt; const g = this.g, d = this.d, c = d.city, M = this.money; for (const a of this.acts.filter(a => a[0] <= this.t)) { this.acts.splice(this.acts.indexOf(a), 1); a[1](); }
-    const e = this.peek; if (e) { e.t -= dt; if (g.input.m > 0.3 && !this.drop && e.t < 0.9) e.t = Math.min(e.t, 0); e.k = clamp(e.k + dt * (e.t > 0 ? 2.2 : -2.6), 0, 1); if (e.t <= 0 && e.k <= 0) this.peek = null; }
-    if ((this.wr = (this.wr || 0) + dt) > 1) { this.wr = 0; this.save(); if (!this.drop && !this.off) this.greet(); } let near = null; const L = g.labelK || 1; this.watch(dt);
+    const e = this.peek; if (e) { e.t -= dt; if (g.input.m > 0.3 && e.t < 0.9) e.t = Math.min(e.t, 0); e.k = clamp(e.k + dt * (e.t > 0 ? 2.2 : -2.6), 0, 1); if (e.t <= 0 && e.k <= 0) this.peek = null; }
+    this.watch(dt); if (this.map) return; if ((this.wr = (this.wr || 0) + dt) > 1) { this.wr = 0; this.save(); if (!this.drop && !this.off) this.greet(); } let near = null; const L = g.labelK || 1;
     for (const p of this.pads) {
       p.t += dt; const l = hyp(p.x - g.x, p.z - g.z), show = l < 46, pop = Math.min(1, p.t * 3.2), on = p.r && l < p.r; p.g.visible = show; if (!show) continue; p.g.scale.setScalar(pop < 1 ? pop * (2 - pop) * 1.08 : 1); const u = p.ring?.material.uniforms;
       if (p.k === 'pile') { const z = c.z[p.i], v = Math.floor(bank(z)), full = v >= cap(z); this.tag(p, full ? tr('LLENO') : '', M(v), full ? '#ffd21f' : '#7dff8a'); p.spr.visible = v >= 1; p.spr.scale.set(2.9 * L, 1.23 * L, 1); p.spr.position.y = 1.5 + 2.2 * v / Math.max(1, cap(z)) + 0.5 * L; if (l < 2.3 && v >= 1 && g.state === 'calm') this.cash(p, z); continue; }
@@ -106,7 +105,7 @@ export class Stroll {
   }
   // Adónde señala la flecha, siempre por las calles: el jefe, lo que ya puedes pagar o los billetes que esperan
   goal() {
-    const g = this.g, d = this.d, w = this.town, far = p => hyp(p.x - g.x, p.z - g.z), best = L => L.reduce((a, b) => !a || far(b) < far(a) ? b : a, null), to = (p, c) => [...w.toward(g.x, g.z, p.x, p.z), c]; if (this.drop) return null; const boss = this.pads.find(p => p.k === 'boss'); if (boss) return to(boss, '#ff5a48');
+    const g = this.g, d = this.d, w = this.town, far = p => hyp(p.x - g.x, p.z - g.z), best = L => L.reduce((a, b) => !a || far(b) < far(a) ? b : a, null), to = (p, c) => [...w.toward(g.x, g.z, p.x, p.z), c]; if (this.drop || this.map) return null; const boss = this.pads.find(p => p.k === 'boss'); if (boss) return to(boss, '#ff5a48');
     const pile = best(this.pads.filter(p => p.k === 'pile' && bank(d.city.z[p.i]) > cap(d.city.z[p.i]) * 0.2)); if (pile && far(pile) < 26) return to(pile, '#7dff8a'); const lot = this.pads.find(p => p.k === 'lot'); if (lot && d.capital >= lot.cost - d.city.paid) return to(lot, '#ffd21f');
     const p = pile || lot; return p ? to(p, p === pile ? '#7dff8a' : '#ffd21f') : null;
   }

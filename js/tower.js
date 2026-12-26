@@ -24,6 +24,7 @@ export class TowerSim {
   constructor() {
     this.f = [];            // pisos: {x,z,vx,vz,rx,rz,...}
     this.steel = 0;
+    this.firm = 1;          // aguante: con 2, el mismo empujón la dobla la mitad
     this.taper = PHYS.taper;
     this.whip = null;       // latigazo en curso
     this.calm = false;      // al ganar la torre se endereza sola
@@ -35,7 +36,7 @@ export class TowerSim {
   get n() { return this.f.length; }
   omega() {
     const m = PHYS.mass * (1 - PHYS.massPerSteel * this.steel);
-    return PHYS.w0 / Math.sqrt(1 + m * this.f.length);
+    return PHYS.w0 * Math.sqrt(this.firm / (1 + m * this.f.length));
   }
   limit() {
     return PHYS.lean * (1 + PHYS.leanPerSteel * this.steel) * (1 + this.grace);
@@ -51,7 +52,7 @@ export class TowerSim {
   // Golpe a la altura 'at' (0 = base, 1 = punta): empuja ese piso y todos los de encima,
   // así que la junta que sufre es justo la del piso golpeado.
   kick(dx, dz, power, at = 0.7) {
-    const j = Math.min(this.f.length - 1, Math.floor(at * this.f.length));
+    const j = Math.min(this.f.length - 1, Math.floor(at * this.f.length)); power /= Math.sqrt(this.firm);
     for (let i = Math.max(0, j); i < this.f.length; i++) {
       this.f[i].vx += dx * power; this.f[i].vz += dz * power;
     }

@@ -22,7 +22,7 @@ export class Party {
     const g = this.g; this.reset(); g.state = 'won'; g.endT = 0; g.slow(0.2, 1.05); g.zoom = 0.8; g.shake = 0.8; e.vy = 14; g.sim.whip = null; g.hazards.reset();
     g.fx.boom(e.x, 1, e.z, 5, '#ffd21f'); g.fx.ring(e.x, e.z, 13, '#ffd21f', 0.9); g.fx.ring(e.x, e.z, 8, '#ffffff', 0.6); audio.play('boom'); audio.play('win'); audio.music(3);
     for (const o of g.enemies) if (!o.dead) { o.hp = 0; g.kill(o, { dx: o.x - e.x, dz: o.z - e.z, k: 10 }); } g.shots = g.shots.filter(s => !s.foe);
-    for (const f of g.loose) if (f.fly === undefined) { f.fly = 0; f.y = f.m.position.y; f.m.material.userData.u.uFlash.value = 0; g.stats.saved++; }   // nadie pierde un piso por ganar
+    g.gather();   // nadie pierde un piso por ganar
     g.sim.calm = true; g.ui.boss(false); g.ui.hush(); g.ui.shout(tr('¡VICTORIA!'), 'win');
   }
   skip() { if (this.g.endT > 1) this.end = Math.min(this.end, this.g.endT); }

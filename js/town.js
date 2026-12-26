@@ -29,7 +29,7 @@ const A1 = new T.Color(), A2 = new T.Color(), mixC = (a, b, k) => '#' + A1.set(a
 const blend = (a, b, k) => k <= 0 ? a : { sky: mixC(a.sky, b.sky, k), haze: mixC(a.haze, b.haze, k), rim: mixC(a.rim, b.rim, k), rimK: mixN(a.rimK, b.rimK, k), glow: mixN(glowOf(a), glowOf(b), k), sway: mixN(a.sway, b.sway, k), hemi: [mixC(a.hemi[0], b.hemi[0], k), mixC(a.hemi[1], b.hemi[1], k), mixN(a.hemi[2], b.hemi[2], k)], sun: [mixC(a.sun[0], b.sun[0], k), mixN(a.sun[1], b.sun[1], k), a.sun[2].map((v, i) => mixN(v, b.sun[2][i], k))] };
 
 export class Town extends World {
-  constructor(scene) { super(scene); this.zones = []; this.light = null; this.pace = 1.35; }
+  constructor(scene) { super(scene); this.zones = []; this.light = null; this.pace = 1.35; this.high = null; this.rush = 0; this.first = -1; }   // vista desde el mapa: high, metros que se ven (w a los lados, n al norte, s al sur); rush, milésimas por fotograma para montar; first, el sitio que corre más prisa
   at(i) { return LANDS[i].at; }
   get next() { return this.d.built ? -1 : this.n < LANDS.length ? this.n : -1; }   // sitio en venta
   get front() { return this.d.built ? this.n : -1; }                                // sitio pagado, con el jefe dentro
@@ -87,7 +87,6 @@ export class Town extends World {
 
   /* ---- El sitio en venta ---- */
   plot() { const i = this.next; this.lot = null; if (i < 0) return; const j = this.from(i), w = ways.find(w => w.a === j && w.b === i), p = spot(w, w.len - PAY); this.lot = { i, j, w, x: p.x, z: p.z, dx: p.tx, dz: p.tz }; }
-  gate(i, j) { const w = ways.find(w => (w.a === i && w.b === j) || (w.a === j && w.b === i)), a = spoke(w.a === i ? w.ka : w.kb), [x, z] = this.at(i); return [x + Math.cos(a) * 24, z + Math.sin(a) * 24]; }
   unlock() { this.locked = false; this.fit(); }
   // Pagado: la puerta salta por los aires
   build() { const i = this.next, z = this.raise(i), o = z.doors.find(o => o.w === this.lot.w); this.d.built = true; this.m = this.n + 1; this.lot = null; this.fly = { z, o, t: 0 }; this.fit(); return z; }
@@ -133,9 +132,9 @@ export class Town extends World {
   /* ---- Lo que hace falta montar alrededor del jugador ---- */
   // now: de golpe lo que se ve al entrar; si no, solo apunta lo que falta
   fill(x, z, now) {
-    const W = wide(), need = []; for (let p = Math.floor((x - W) / SIDE); p <= Math.floor((x + W) / SIDE); p++) for (let q = Math.floor((z - 92) / SIDE); q <= Math.floor((z + 22) / SIDE); q++) { const k = p + ',' + q; if (this.blocks.has(k) || this.work?.k === k) continue; const X = (p + 0.5) * SIDE - x, Z = (q + 0.5) * SIDE - z; need.push({ k, p, q, d: Math.max(0, Math.abs(X) - 14) + Math.abs(Z + 12) * 0.8 }); }
-    need.sort((a, b) => a.d - b.d); this.need = need; if (now) { while (this.work) this.lay(1e9); for (const o of need.filter(o => (o.q + 1) * SIDE > z - 52)) { this.start(o); this.lay(1e9); } this.need = need.filter(o => !this.blocks.has(o.k)); }
-    for (const [k, o] of this.blocks) { const [p, q] = k.split(',').map(Number), X = Math.abs((p + 0.5) * SIDE - x), Z = (q + 0.5) * SIDE - z; if (X > W + 50 || Z > 74 || Z < -150) { this.group.remove(o.g); wipeOut(o.g); this.blocks.delete(k); } }
+    const h = this.high, W = h?.w || wide(), N = h?.n || 92, need = []; for (let p = Math.floor((x - W) / SIDE); p <= Math.floor((x + W) / SIDE); p++) for (let q = Math.floor((z - N) / SIDE); q <= Math.floor((z + (h?.s || 22)) / SIDE); q++) { const k = p + ',' + q; if (this.blocks.has(k) || this.work?.k === k) continue; const X = (p + 0.5) * SIDE - x, Z = (q + 0.5) * SIDE - z; need.push({ k, p, q, d: Math.max(0, Math.abs(X) - 14) + Math.abs(Z + 12) * 0.8 }); }
+    need.sort((a, b) => a.d - b.d); this.need = need; this.lack = need.length; if (now) { while (this.work) this.lay(1e9); for (const o of need.filter(o => (o.q + 1) * SIDE > z - 52)) { this.start(o); this.lay(1e9); } this.need = need.filter(o => !this.blocks.has(o.k)); }
+    for (const [k, o] of this.blocks) { const [p, q] = k.split(',').map(Number), X = Math.abs((p + 0.5) * SIDE - x), Z = (q + 0.5) * SIDE - z; if (X > W + (h ? 26 : 50) || Z > (h ? h.s + 40 : 74) || Z < -N - (h ? 28 : 58)) { this.group.remove(o.g); wipeOut(o.g); this.blocks.delete(k); } }
   }
   start(o) { this.work = { k: o.k, it: block(o.p, o.q) }; }
   // Sigue con la manzana o el sitio a medias durante 'ms' milésimas
@@ -151,8 +150,9 @@ export class Town extends World {
   update(rdt, g) {
     super.update(rdt, g); const [ox, oz] = this.arena < 0 ? [0, 0] : this.at(this.arena), X = g.x + ox, Z = g.z + oz, dt = rdt * (g.ts ?? 1), calm = this.arena < 0;
     this.tone(X, Z); this.floor.userData.go(X, Z);
-    if ((this.fillT = (this.fillT || 0) - rdt) <= 0) { this.fillT = 0.25; this.fill(X, Z); for (const q of this.zones) if (q) { const v = hyp(q.X - X, q.Z - Z) < 118 && q.Z < Z + 58; if (q.g.visible && !v) q.ground.material.map.dispose(); q.g.visible = v; } }
-    if (!this.work) { if (this.need?.length) this.start(this.need.shift()); else this.prepare(X, Z); } if (this.work) this.lay(3);
+    if ((this.fillT = (this.fillT || 0) - rdt) <= 0) { this.fillT = 0.25; this.fill(X, Z); for (const q of this.zones) if (q) { const v = this.high ? Math.abs(q.X - X) < this.high.w + 45 && q.Z > Z - this.high.n - 40 && q.Z < Z + this.high.s + 40 : hyp(q.X - X, q.Z - Z) < 118 && q.Z < Z + 58; if (q.g.visible && !v) q.ground.material.map.dispose(); q.g.visible = v; } }
+    // Un trozo por fotograma; desde el mapa, todos los que quepan, y primero el sitio que se ha elegido
+    for (let ms = this.rush || 3, t0 = performance.now(), left = ms; left > 0; left = this.rush ? ms - (performance.now() - t0) : 0) { if (!this.work) { if (this.first >= 0 && !this.zones[this.first]) this.work = { i: this.first, it: this.assemble(this.first) }; else if (this.need?.length) { this.start(this.need.shift()); this.lack = this.need.length; } else this.prepare(X, Z); } if (!this.work) break; this.lay(left); }
     for (const z of this.zones) if (z?.g.visible) { z.city.update(dt, this.dance, calm ? [X - z.X, Z - z.Z] : null); for (const f of z.live) f(dt, shared.uTime.value); } for (const [, o] of this.blocks) for (const f of o.live) f(dt, shared.uTime.value);
     { let j = null, d = 85; for (const q of joints) { const l = hyp(q.x - X, q.z - Z); if (l < d) { d = l; j = q; } } this.traffic.update(dt, j, X, Z); }
     if (calm && (this.pileT = (this.pileT || 0) - rdt) <= 0) { this.pileT = 0.4; this.piles(); }
