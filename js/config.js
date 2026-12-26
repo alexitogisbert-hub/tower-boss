@@ -85,6 +85,15 @@ export const ENEMIES = {
   bomb:      { hp: 26,  spd: 4.7, r: 0.55, dmg: 16, kick: 10,  cash: 7,  scale: 1.15, bomb: true },
   thief:     { hp: 60,  spd: 5.6, r: 0.5,  dmg: 0,  kick: 1.5, cash: 10, scale: 1.15, thief: true },
   mono:      { hp: 30,  spd: 5.2, r: 0.45, dmg: 0,  kick: 3.2, cash: 7,  scale: 1.1, climb: true },   // trepa a la torre y la zarandea
+  // Los bichos de tu ciudad, uno por barrio. Cómo se mueve cada uno está en wild.js
+  rolo:      { hp: 46,  spd: 3.6, r: 0.55, dmg: 10, kick: 6,   cash: 8,  scale: 1.15 },
+  crab:      { hp: 42,  spd: 4.5, r: 0.6,  dmg: 7,  kick: 4,   cash: 7,  scale: 1.0, pinch: 1 },   // segundos que te deja cojeando
+  ping:      { hp: 36,  spd: 3.4, r: 0.5,  dmg: 8,  kick: 5.5, cash: 7,  scale: 1.1 },
+  topo:      { hp: 36,  spd: 4.8, r: 0.5,  dmg: 8,  kick: 6,   cash: 8,  scale: 1.15 },
+  pato:      { hp: 22,  spd: 4.5, r: 0.5,  dmg: 6,  kick: 3,   cash: 3,  scale: 1.0, pack: 4 },   // salen en filas de cuatro
+  bat:       { hp: 28,  spd: 5.4, r: 0.5,  dmg: 6,  kick: 4,   cash: 7,  scale: 1.3 },
+  palo:      { hp: 36,  spd: 5.0, r: 0.5,  dmg: 0,  kick: 0,   cash: 6,  scale: 1.2 },
+  alien:     { hp: 38,  spd: 3.4, r: 0.5,  dmg: 8,  kick: 4.5, cash: 8,  scale: 1.1 },
   van:       { hp: 190, spd: 4.4, r: 1.15, dmg: 10, kick: 6,  cash: 0,  scale: 1.15, big: true, van: true },   // solo sale como sorpresa: cruza la plaza y se va
   brute:     { hp: 170, spd: 2.5, r: 1.0,  dmg: 20, kick: 13,  cash: 25, scale: 1.2, big: true },
 };
@@ -92,7 +101,16 @@ export const BOSS = [
   { hp: 7500, spd: 3.0, r: 1.7, dmg: 20, kick: 14, cash: 180, scale: 2.1, moves: ['charge', 'slam', 'call'] },
   { hp: 10000, spd: 3.0, r: 1.6, dmg: 20, kick: 14, cash: 260, scale: 2.1, moves: ['fan', 'slam', 'charge', 'slam'] },
   { hp: 13000, spd: 3.2, r: 1.8, dmg: 24, kick: 15, cash: 380, scale: 2.2, moves: ['slam', 'charge', 'fan', 'call'] },
-  { hp: 11000, spd: 3.1, r: 1.8, dmg: 20, kick: 13, cash: 420, scale: 2.0, moves: ['charge', 'hang', 'slam', 'monkeys'] },   // Don Gorilón, el de la Selva
+  { hp: 11000, spd: 3.1, r: 1.8, dmg: 20, kick: 13, cash: 420, scale: 2.0, moves: ['charge', 'hang', 'slam', 'pets'] },   // Don Gorilón, el de la Selva
+  // Los demás jefes de tu ciudad. El primer ataque de cada uno es solo suyo (MOVES, en wild.js); 'pets' llama a los bichos del barrio
+  { hp: 12000, spd: 3.3, r: 1.8, dmg: 18, kick: 12, cash: 420, scale: 2.0, moves: ['stampede', 'slam', 'pets'] },   // Búfalo Billete
+  { hp: 12000, spd: 2.8, r: 1.9, dmg: 20, kick: 13, cash: 430, scale: 1.9, moves: ['ink', 'slam', 'pets', 'charge'] },   // Capitán Pulpo
+  { hp: 12000, spd: 3.0, r: 1.9, dmg: 20, kick: 13, cash: 440, scale: 2.0, moves: ['snow', 'slam', 'pets', 'charge'] },   // Yeti Montaña
+  { hp: 12000, spd: 2.9, r: 1.9, dmg: 20, kick: 13, cash: 450, scale: 2.0, moves: ['quake', 'charge', 'rain', 'pets'] },   // Don Bulldozer
+  { hp: 12000, spd: 2.8, r: 1.8, dmg: 20, kick: 13, cash: 460, scale: 1.8, moves: ['trunk', 'slam', 'pets', 'charge'] },   // Doña Trompa
+  { hp: 12000, spd: 3.0, r: 1.8, dmg: 20, kick: 13, cash: 470, scale: 1.95, moves: ['beat', 'slam', 'pets', 'charge'] },   // DJ Búho
+  { hp: 12000, spd: 3.2, r: 1.7, dmg: 21, kick: 13, cash: 480, scale: 2.05, moves: ['dive', 'charge', 'fan', 'pets'] },   // Don Tiburón
+  { hp: 12000, spd: 3.0, r: 1.9, dmg: 21, kick: 13, cash: 500, scale: 1.9, moves: ['beam', 'fan', 'slam', 'pets'] },   // El Casero Cósmico
 ];
 // Un nivel, una amenaza nueva. Lo que entra en un nivel se queda en todos los siguientes.
 // [tipo, peso, desde la oleada, desde el nivel]

@@ -4,8 +4,10 @@ import { LAST, PLAYER, DRIFT, TOUGH, BOSS_AT, WAVE_LEN, ROUND_LEN, DEATH_KEEP, L
 import { TowerSim, drive, PHYS, FLOOR_H as H } from './tower.js';
 import { instanced, mesh, setGeo, canvasTex, rnd, pick, clamp, lerp, damp, angDamp } from './gfx.js';
 import { floorGeo, roofGeo, ENEMY_GEO, ITEM_GEO, CARRIER } from './models.js';
+import { FAUNA } from './fauna.js';
+import { Wild, ACT, MOVES, FORMS, plain } from './wild.js';
 import { R } from './world.js';
-import { BOSSES } from './places.js';
+import { BOSSES, SAYS } from './places.js';
 import { Hazards } from './hazards.js';
 import { Surprise } from './events.js';
 import { Ties, tie, duo, pair } from './combos.js';
@@ -17,7 +19,7 @@ import { audio } from './audio.js';
 import { EN, t as tr } from './text.js';
 
 const PI = Math.PI, UP = new T.Vector3(0, 1, 0), O = new T.Object3D(), D = new T.Vector3(), Q = new T.Quaternion(), Q2 = new T.Quaternion();
-const hyp = Math.hypot;
+const hyp = Math.hypot, A = {};   // A: lo que decide cada bicho en un fotograma (wild.js)
 export const money = v => { v = Math.round(v); if (EN) return v < 1e5 ? '$' + v.toLocaleString('en-US') : v < 999500 ? '$' + Math.round(v / 1000) + 'K' : '$' + (v / 1e6).toFixed(2) + 'M'; return v < 10000 ? '$' + v : v < 1e5 ? '$' + String(v).replace(/(\d{3})$/, '.$1') : v < 999500 ? '$' + Math.round(v / 1000) + ' mil' : '$' + (v / 1e6).toFixed(2).replace('.', ',') + ' M'; };
 const buzz = p => { try { navigator.vibrate?.(p); } catch { /* no disponible */ } };
 
@@ -25,7 +27,7 @@ export class Game {
   constructor({ scene, fx, world, ui, save }) {
     Object.assign(this, { scene, fx, world, ui, save });
     this.input = { x: 0, z: 0, m: 0 };
-    this.pool = {}; for (const k in ENEMY_GEO) { this.pool[k] = instanced(ENEMY_GEO[k](), k.startsWith('boss') || k === 'van' ? 2 : 70); scene.add(this.pool[k]); }
+    this.pool = {}; for (const k in ENEMY_GEO) { this.pool[k] = instanced(ENEMY_GEO[k](), k.startsWith('boss') || k === 'van' ? 2 : 70); scene.add(this.pool[k]); }   // los bichos de la ciudad, no: se construyen en breed() al llegar a su barrio
     this.items = {}; for (const k in ITEM_GEO) { this.items[k] = instanced(ITEM_GEO[k](), k === 'bill' || k === 'box' ? 170 : 40, k !== 'bill' && k !== 'laser'); scene.add(this.items[k]); }
     // sombras redondas para móviles modestos (sin mapa de sombras)
     const bg = new T.CircleGeometry(1, 16); bg.rotateX(-PI / 2);
@@ -35,8 +37,9 @@ export class Game {
     this.arrow = new T.Mesh(new T.ShapeGeometry(new T.Shape([[0, .9], [.55, 0], [.18, .14], [.18, -.5], [-.18, -.5], [-.18, .14], [-.55, 0]].map(p => new T.Vector2(...p)))).rotateX(PI / 2), new T.MeshBasicMaterial({ color: '#ffd21f', side: T.DoubleSide, transparent: true, depthTest: false })); this.arrow.renderOrder = 6; scene.add(this.arrow);
     this.timers = []; for (let i = 0; i < 14; i++) { const r = this.makeRing(); r.visible = false; scene.add(r); this.timers.push(r); }
     this.pads = []; this.floors3 = new T.Group(); scene.add(this.floors3);
-    this.sim = new TowerSim(); this.hazards = new Hazards(this); this.extra = new Surprise(this); this.ties = new Ties(scene, fx); this.party = new Party(this); this.stroll = new Stroll(this, money); this.mark = this.makeMark(); this.reset(0);
+    this.sim = new TowerSim(); this.hazards = new Hazards(this); this.extra = new Surprise(this); this.wild = new Wild(this); this.ties = new Ties(scene, fx); this.party = new Party(this); this.stroll = new Stroll(this, money); this.mark = this.makeMark(); this.reset(0);
   }
+  breed(k) { const m = this.pool[k] = instanced(FAUNA[k](), k.startsWith('boss') || k === 'aleta' ? 2 : 40); this.scene.add(m); return m; }
   makeRing() {
     const g = new T.PlaneGeometry(2, 2); g.rotateX(-PI / 2);
     const m = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { k: { value: 1 }, c: { value: new T.Color('#fff') }, a: { value: 0.8 }, w: { value: 0.1 }, t: { value: 0 }, f: { value: 0 } },
@@ -53,7 +56,7 @@ export class Game {
     this.x = x; this.z = z; this.vx = this.vz = 0; this.face = this.tw = this.twist = 0; this.applyUpgrades(); this.hp = this.maxHp; this.t = 0; this.clock = 0; this.wave = -1;
     this.cash = 0; this.stun = 0; this.inv = 0; this.lastHurt = -9; this.enemies = []; this.picks = []; this.shots = []; this.loose = []; this.incoming = []; this.drones = []; this.dogs = []; this.lasers = []; this.laserK = 0;
     this.bosses = []; this.spawnT = 0.6; this.padT = 0; this.ts = 1; this.slowT = 0; this.stop = 0; this.shake = 0; this.zoom = 0; this.spin = 0; this.spinT = 0; this.whipCd = 0; this.lastA = 0; this.gain = 0; this.gainT = 0;
-    this.tripAt = -99; this.stats = { kills: 0, lost: 0, max: 0, whips: 0, saved: 0, falls: 0, drifts: 0 }; this.endT = 0; this.sent = false; this.fx.clear(); this.hazards.reset(); this.party.reset(); this.extra.reset(); this.drift = this.hot = this.driftCd = this.lean = this.vet = 0; this.told = new Set();
+    this.tripAt = -99; this.stats = { kills: 0, lost: 0, max: 0, whips: 0, saved: 0, falls: 0, drifts: 0 }; this.endT = 0; this.sent = false; this.fx.clear(); this.hazards.reset(); this.party.reset(); this.extra.reset(); this.wild.reset(); this.drift = this.hot = this.driftCd = this.lean = this.vet = 0; this.told = new Set();
     this.sim.whip = null; this.sim.grace = 0; this.wait = false; this.photo = null; this.fallen = 0; this.lvlT = 0; this.goals = []; this.setGoal(); if (this.inf) this.zs.dmg = INF.dmg;
     this.setCarrier(this.inf ? 'bici' : this.save.d.carrier); this.raid = this.land ? { r: 1, deals: [], rest: 0, open: null } : null;   // asalto: ronda, contratos firmados, respiro entre rondas y cartas en la mesa
   }
@@ -70,9 +73,9 @@ export class Game {
   get heat() { return this.inf ? Math.min(INF.max, Math.floor(this.t / INF.heat)) : this.land ? this.zone : Math.min(this.zone, 8); }
   get metres() { return this.stats.max * INF.floor; }
   // land: zona de tu ciudad que se pelea (0 en los niveles)
-  start(zone, inf = null, land = 0) { this.inf = inf; this.land = land; if (land) zone = LANDS[land].hard; this.reset(zone); this.state = 'play'; if (land) twist(this, LANDS[land].mod); this.addPad('cafe', false, 3.4, -2.2); this.addPad('cafe', false, -3.6, -4.5);
+  start(zone, inf = null, land = 0) { this.inf = inf; this.land = land; if (land) zone = LANDS[land].hard; this.reset(zone); this.state = 'play'; if (land) { const L = LANDS[land]; twist(this, L.mod); for (const k of [L.wild[0][0], 'boss' + L.boss[0]]) for (const m of [k, FORMS[k]]) if (m && !this.pool[m]) this.breed(m); } this.addPad('cafe', false, 3.4, -2.2); this.addPad('cafe', false, -3.6, -4.5);
     // Dinero justo para el primer café y enemigos cerca: el bucle se entiende en los primeros segundos.
-    this.cash = inf ? INF.cash : this.price('cafe') + this.k.seed; for (let i = 0; i < 5; i++) { const a = -PI / 2 + (i - 2) * 0.5; this.spawn('rival', this.x + Math.cos(a) * 12, this.z + Math.sin(a) * 12); } if (inf) this.startInf(); else if (land) this.ui.banner(tr(LANDS[land].th.name), tr(LANDS[land].news), 'level'); else this.ui.banner(tr('Nivel {}', zone + 1), tr(zone ? news(zone) : 'Pega a los de verde y pisa los círculos'), 'level'); }
+    this.cash = inf ? INF.cash : this.price('cafe') + this.k.seed; for (let i = 0; i < 5; i++) { const a = -PI / 2 + (i - 2) * 0.5; this.spawn('rival', this.x + Math.cos(a) * 12, this.z + Math.sin(a) * 12); } this.stake = this.cash; if (inf) this.startInf(); else if (land) this.ui.banner(tr(LANDS[land].th.name), tr(LANDS[land].news), 'level'); else this.ui.banner(tr('Nivel {}', zone + 1), tr(zone ? news(zone) : 'Pega a los de verde y pisa los círculos'), 'level'); }
   // Tu ciudad en calma: sin torre a cuestas, que se ha quedado plantada. home: [x, z] donde apareces · map: vista desde el mapa, sin nadie que ande
   walk(home, at, drop, map) { this.inf = null; this.land = 0; this.reset(0, ...home); this.state = 'calm'; this.face = 0; this.player.visible = !map; this.stroll.enter(at, drop, map); }
   // Torre de escaparate para el menú
@@ -228,14 +231,14 @@ export class Game {
   spawnBoss() {
     const z = this.zone, L = LANDS[this.land || 0], ids = this.land ? L.boss : z >= TWIN_AT ? [z % 3, (z + 1) % 3] : [z % 3], twin = ids.length > 1, lap = Math.floor(z / 3), a0 = Math.atan2(-this.z, -this.x);
     ids.forEach((id, i) => {
-      const c = BOSS[id], hp = c.hp * this.zs.hp / zoneScale(id).hp * (twin ? 0.42 : 1) * this.k.boss, a = a0 + (twin ? (i ? 0.45 : -0.45) : 0);
+      const c = BOSS[id], hp = c.hp * this.zs.hp / zoneScale(Math.min(id, 3)).hp * (twin ? 0.42 : 1) * this.k.boss, a = a0 + (twin ? (i ? 0.45 : -0.45) : 0);
       const b = { k: 'boss' + id, c: { ...c, big: true, dmg: c.dmg * (twin ? 0.75 : 1), moves: lap && id < 3 ? [...c.moves, 'rain'] : c.moves }, boss: true, x: Math.cos(a) * 15, z: Math.sin(a) * 15, y: 16 + i * 7, vy: 0, vx: 0, vz: 0, kx: 0, kz: 0, hp, max: hp, r: c.r, s: c.scale, hit: 0, atk: 2.2 + i * 1.1, st: 0, tt: 0, slow: 0, stun: 0, fl: 0, ph: 0, a: PI, spd: c.spd * this.k.foe, off: 0, pop: 1, mv: i, land: false, slack: twin ? 0.65 : 1 };   // slack: cuando son dos, cada uno ataca más despacio
       this.bosses.push(b); this.enemies.push(b);
     });
-    const name = tr(twin ? '¡Jefes a pares!' : BOSSES[ids[0]]); this.ui.banner(name, twin ? tr('{} y {}', ...ids.map(i => tr(BOSSES[i]))) : tr(['El barrio es suyo. Dice él', 'Papeles, por favor', 'Viene a comprarte', 'Este árbol es suyo. Y el de al lado'][ids[0]]), 'boss'); this.ui.boss(true, name.replace(/[¡!]/g, '')); audio.play('boss'); audio.music(2); buzz([60, 40, 60]);
+    const name = tr(twin ? '¡Jefes a pares!' : BOSSES[ids[0]]); this.ui.banner(name, twin ? tr('{} y {}', ...ids.map(i => tr(BOSSES[i]))) : tr(SAYS[ids[0]]), 'boss'); this.ui.boss(true, name.replace(/[¡!]/g, '')); audio.play('boss'); audio.music(2); buzz([60, 40, 60]);
   }
   damage(e, dmg, o = {}) {
-    if (e.dead || (e.boss && !e.land) || (e.on && !o.whip)) return;
+    if (e.dead || e.hid || (e.boss && !e.land) || (e.on && !o.whip)) return;
     let crit = false; if (o.sure || (o.crit && Math.random() < this.crit)) { dmg *= 2.2; crit = true; }
     e.hp -= dmg; if (!e.c.big) e.fl = 1; else if (!(e.flT > this.clock)) { e.fl = 0.75; e.flT = this.clock + 0.3; } const big = e.c.big, kr = e.boss ? 0.06 : big ? 0.3 : 1; if (o.k) { e.kx += o.dx * o.k * kr; e.kz += o.dz * o.k * kr; }
     if (o.slow) e.slow = Math.max(e.slow, o.slow); if (o.stun) e.stun = Math.max(e.stun, o.stun * (e.boss ? 0.15 : 1));
@@ -243,7 +246,7 @@ export class Game {
     if (e.hp <= 0) this.kill(e, o);
   }
   kill(e, o) {
-    e.dead = true; this.stats.kills++; const n = hyp(o.dx || 0, o.dz || 0) || 1, k = Math.max(7, o.k || 7); e.vx = (o.dx || rnd(-1, 1)) / n * k * rnd(0.8, 1.2); e.vz = (o.dz || rnd(-1, 1)) / n * k * rnd(0.8, 1.2); e.vy = rnd(7, 11); e.sp = rnd(8, 16) * pick([-1, 1]); e.tt = 0;
+    e.dead = true; plain(e); this.stats.kills++; const n = hyp(o.dx || 0, o.dz || 0) || 1, k = Math.max(7, o.k || 7); e.vx = (o.dx || rnd(-1, 1)) / n * k * rnd(0.8, 1.2); e.vz = (o.dz || rnd(-1, 1)) / n * k * rnd(0.8, 1.2); e.vy = rnd(7, 11); e.sp = rnd(8, 16) * pick([-1, 1]); e.tt = 0;
     if (e.mk) e.mk.t = e.mk.life; audio.play('kill'); this.fx.sparks(e.x, 1, e.z, e.gold ? 14 : 5, '#fff3a6', 7); let val = e.c.cash * (e.boss ? 1 + 0.4 * this.zone : this.zs.cash) * (1 + Math.max(0, this.wave) * 0.06) * this.k.cash;
     if (e.boss) return this.bossDown(e, val); if (this.extra.dark) val *= 2;
     if (e.prize) { this.drop(e.x, e.z, 'box', 4, e.prize * 0.4); this.drop(e.x, e.z, 'bill', 16, e.prize * 0.6); this.fx.boom(e.x, 0.6, e.z, 3.6, '#ffd21f'); this.shake = Math.max(this.shake, 0.45); this.stop = 0.07; audio.play('boom'); audio.play('buy', 2); buzz([40, 30, 80]); return this.ui.shout(tr('¡BOTÍN!'), 'good'); }
@@ -280,8 +283,9 @@ export class Game {
       // objetivo: el jugador, o un piso caído que tenga más cerca
       let tx = px, tz = pz, tl = null; const dp = hyp(px - e.x, pz - e.z); if (this.loose.length && !e.c.ranged && !e.c.bomb && !e.c.thief) { let bd = 9; for (const f of this.loose) if (f.down) { const d = hyp(f.x - e.x, f.z - e.z); if (d < bd && d < dp + 2) { bd = d; tl = f; } } if (tl) { tx = tl.x; tz = tl.z; } }
       let dx = tx - e.x, dz = tz - e.z; const d = hyp(dx, dz) || 1; dx /= d; dz /= d; const sp = e.spd * (e.slow > 0 ? 0.45 : 1); let mx = dx, mz = dz, mv = 1;
-      e.atk -= dt; const c = e.c;
-      if (c.van) { // cruza la plaza sin pararse y se lleva por delante a quien pille
+      e.atk -= dt; const c = e.c, act = ACT[e.k]; A.look = c.ranged;
+      if (act) { A.dx = dx; A.dz = dz; A.d = d; A.dp = dp; A.mx = mx; A.mz = mz; A.mv = mv; if (act(this, e, dt, A)) continue; mx = A.mx; mz = A.mz; mv = A.mv; }
+      else if (c.van) { // cruza la plaza sin pararse y se lleva por delante a quien pille
         const ex = e.ex - e.x, ez = e.ez - e.z, l = hyp(ex, ez) || 1; mx = ex / l; mz = ez / l; e.tt += dt; if (Math.random() < dt * 9) this.fx.smoke(e.x - mx, 0.25, e.z - mz, 1, '#ffffff', 1, 0.6); if (e.tt > 1.5 && hyp(e.x, e.z) > R + 1.4) { e.dead = e.gone = true; this.fx.smoke(e.x, 0.8, e.z, 8, '#ffffff', 3, 0.9); this.fx.num.add(tr('¡SE ESCAPA!'), e.x, 2.4, e.z, { c: '#ff5a48', s: 0.8, life: 1.3 }); continue; }
         if (dp < e.r + 0.8 && this.state === 'play' && !(this.clock < e.hit2)) { e.hit2 = this.clock + 1.2; this.hurt(c.dmg, px - e.x, pz - e.z, c.kick, 0.4, true); }
       } else if (c.ranged) {
@@ -301,17 +305,17 @@ export class Game {
       else if (c.hop) { e.tt -= dt; if (e.y <= 0 && e.tt <= 0) { e.vy = 7.5; e.tt = 0.95; } mv = e.y > 0 || e.vy > 0 ? 1.35 : 0; e.vy -= 20 * dt; e.y = Math.max(0, e.y + e.vy * dt); if (e.y <= 0 && e.vy < -4) { e.vy = 0; this.fx.ring(e.x, e.z, 1.2, '#ffffff', 0.25); } }
       else { mx += -dz * e.off * 0.35; mz += dx * e.off * 0.35; }
       if (mv && !(tl && d < 0.9) && !(d < 0.75 && !e.loot)) { e.x += mx * sp * mv * dt; e.z += mz * sp * mv * dt; }
-      e.amp = mv ? 0.75 : 0.1; e.ph += sp * mv * dt * 3.6; if (e.st !== 2 && e.st !== 1 || !c.big || c.van) e.a = angDamp(e.a, Math.atan2(c.ranged ? dx : mx, c.ranged ? dz : mz), 10, dt);
+      e.amp = mv ? 0.75 : 0.1; e.ph += sp * mv * dt * 3.6; if (e.st !== 2 && e.st !== 1 || !c.big || c.van) e.a = angDamp(e.a, Math.atan2(A.look ? dx : mx, A.look ? dz : mz), 10, dt);
       // contacto con el jugador
-      if (dp < e.r + 0.75 && this.state === 'play' && !c.bomb && !c.thief && !c.van) { const charge = c.big && e.st === 2; if (charge || e.hit2 === undefined || this.clock > e.hit2) { e.hit2 = this.clock + 1.0; if (charge) { e.st = 0; e.atk = 3; e.stun = 0.7; } this.hurt(charge ? c.dmg : c.dmg * (c.big ? 0.6 : 1), px - e.x, pz - e.z, charge ? c.kick : c.kick * (c.big ? 0.5 : 1), charge ? 0.45 : rnd(0.5, 0.9), charge); } }
+      if (dp < e.r + 0.75 && this.state === 'play' && !c.bomb && !c.thief && !c.van && c.kick && !e.hid) { const charge = c.big && e.st === 2; if (charge || e.hit2 === undefined || this.clock > e.hit2) { e.hit2 = this.clock + 1.0; if (charge) { e.st = 0; e.atk = 3; e.stun = 0.7; } this.hurt(charge ? c.dmg : c.dmg * (c.big ? 0.6 : 1), px - e.x, pz - e.z, charge ? c.kick : c.kick * (c.big ? 0.5 : 1), charge ? 0.45 : rnd(0.5, 0.9), charge); } }
       this.bound(e);
     }
     // separación entre enemigos
-    for (let i = 0; i < L.length; i++) { const a = L[i]; if (a.dead || a.on) continue; for (let j = i + 1; j < L.length; j++) { const b = L[j]; if (b.dead || b.on) continue; const dx = b.x - a.x, m = a.r + b.r; if (dx > m || dx < -m) continue; const dz = b.z - a.z; if (dz > m || dz < -m) continue; const q = dx * dx + dz * dz; if (q < m * m && q > 1e-6) { const d = Math.sqrt(q), o = (m - d) / d * 0.5, wa = a.c.big ? 0.15 : b.c.big ? 1.85 : 1; a.x -= dx * o * wa; a.z -= dz * o * wa; b.x += dx * o * (2 - wa); b.z += dz * o * (2 - wa); } } }
+    for (let i = 0; i < L.length; i++) { const a = L[i]; if (a.dead || a.on || a.hid) continue; for (let j = i + 1; j < L.length; j++) { const b = L[j]; if (b.dead || b.on || b.hid) continue; const dx = b.x - a.x, m = a.r + b.r; if (dx > m || dx < -m) continue; const dz = b.z - a.z; if (dz > m || dz < -m) continue; const q = dx * dx + dz * dz; if (q < m * m && q > 1e-6) { const d = Math.sqrt(q), o = (m - d) / d * 0.5, wa = a.c.big ? 0.15 : b.c.big ? 1.85 : 1; a.x -= dx * o * wa; a.z -= dz * o * wa; b.x += dx * o * (2 - wa); b.z += dz * o * (2 - wa); } } }
     // aura de golpeo y embestida
     if (this.state === 'play') {
       const v = hyp(this.vx, this.vz), ram = v > this.maxV * 0.62;
-      for (const e of L) { if (e.dead || e.on || e.hit > 0) continue; const dx = e.x - px, dz = e.z - pz, d = hyp(dx, dz); if (d > PLAYER.aura + e.r * 0.6) continue; e.hit = PLAYER.hitEvery; const f = ram && dx * this.vx + dz * this.vz > 0; this.damage(e, PLAYER.auraDmg * this.k.power * (f ? PLAYER.ramMul : 1), { dx: dx / d + (f ? this.vx / v : 0), dz: dz / d + (f ? this.vz / v : 0), k: f ? 11 : 6.5, crit: true }); this.fx.sparks(e.x - dx / d * 0.4, 1, e.z - dz / d * 0.4, 3, '#ffffff', 6); audio.play('hit', rnd(0.85, 1.2)); this.swipe = 1; }
+      for (const e of L) { if (e.dead || e.on || e.hid || e.hit > 0) continue; const dx = e.x - px, dz = e.z - pz, d = hyp(dx, dz); if (d > PLAYER.aura + e.r * 0.6) continue; e.hit = PLAYER.hitEvery; const f = ram && dx * this.vx + dz * this.vz > 0; this.damage(e, PLAYER.auraDmg * this.k.power * (f ? PLAYER.ramMul : 1), { dx: dx / d + (f ? this.vx / v : 0), dz: dz / d + (f ? this.vz / v : 0), k: f ? 11 : 6.5, crit: true }); this.fx.sparks(e.x - dx / d * 0.4, 1, e.z - dz / d * 0.4, 3, '#ffffff', 6); audio.play('hit', rnd(0.85, 1.2)); this.swipe = 1; }
     }
     this.enemies = L.filter(e => !e.gone);
   }
@@ -332,6 +336,7 @@ export class Game {
   bound(e) { const d = hyp(e.x, e.z), m = R + 2.5; if (d > m) { e.x *= m / d; e.z *= m / d; } this.world.collide(e, e.r); }
   ticket(x, y, z, a, c, sp = 8.5) { this.shots.push({ kind: 'ticket', foe: c, x, y, z, vx: Math.sin(a) * sp, vz: Math.cos(a) * sp, t: 0, a }); audio.play('shot'); }
 
+  sight(dx, dz, d, rage) { A.dx = dx; A.dz = dz; A.d = d; A.rage = rage; return A; }
   updateBoss(e, dt) {
     const c = e.c, dx = this.x - e.x, dz = this.z - e.z, d = hyp(dx, dz) || 1, rage = e.hp < e.max * 0.4 || this.t > BOSS_AT + 75, sp = rage ? 1.35 : 1;
     e.slow -= dt; e.stun -= dt; e.ph += dt * 9 * sp; e.x += e.kx * dt; e.z += e.kz * dt; e.kx *= Math.exp(-6 * dt); e.kz *= Math.exp(-6 * dt);
@@ -340,7 +345,7 @@ export class Game {
     if (this.state !== 'play' || e.stun > 0) { e.amp = 0; return; }
     if (e.st === 0) { // acercarse
       if (d > e.r + 0.6) { const v = e.spd * sp * (e.slow > 0 ? 0.75 : 1); e.x += dx / d * v * dt; e.z += dz / d * v * dt; } e.amp = 0.7; e.a = angDamp(e.a, Math.atan2(dx, dz), 7, dt); e.atk -= dt * sp * e.slack;
-      if (e.atk <= 0) { let m = c.moves[e.mv++ % c.moves.length]; if (m === 'hang' && this.n < 3) m = 'slam'; e.m = m; e.st = 1; e.tt = m === 'charge' ? 0.85 : m === 'slam' ? 0.95 : m === 'hang' ? 0.8 : 0.6; if (m === 'hang') { e.sx = e.x; e.sz = e.z; e.T = e.tt; this.ui.shout(tr('¡GIRA Y TÍRALO!'), 'bad'); } if (m === 'rain') for (let i = 0; i < (rage ? 6 : 4); i++) this.hazards.dropSafe(this.x + this.vx * 0.5 + (i ? rnd(-6, 6) : 0), this.z + this.vz * 0.5 + (i ? rnd(-6, 6) : 0)); if (m === 'charge') { e.cx = dx / d; e.cz = dz / d; e.a = Math.atan2(dx, dz); this.fx.lane(e.x, e.z, e.a, 13, 3.6, e.tt); } if (m === 'slam') { e.sx = e.x; e.sz = e.z; const l = Math.min(d, 9); e.ex = e.x + dx / d * l; e.ez = e.z + dz / d * l; e.T = e.tt; this.fx.mark(e.ex, e.ez, 4.4, e.tt); } audio.play('charge'); }
+      if (e.atk <= 0) { let m = c.moves[e.mv++ % c.moves.length]; if (m === 'hang' && this.n < 3) m = 'slam'; const M = MOVES[m], o = this.sight(dx, dz, d, rage); e.m = m; e.st = 1; e.tt = M ? M.wind : m === 'charge' ? 0.85 : m === 'slam' ? 0.95 : m === 'hang' ? 0.8 : 0.6; if (m === 'hang') { e.sx = e.x; e.sz = e.z; e.T = e.tt; this.ui.shout(tr('¡GIRA Y TÍRALO!'), 'bad'); } if (M?.say) this.ui.shout(tr(M.say), 'bad'); M?.start?.(this, e, o); if (m === 'rain') for (let i = 0; i < (rage ? 6 : 4); i++) this.hazards.dropSafe(this.x + this.vx * 0.5 + (i ? rnd(-6, 6) : 0), this.z + this.vz * 0.5 + (i ? rnd(-6, 6) : 0)); if (m === 'charge') { e.cx = dx / d; e.cz = dz / d; e.a = Math.atan2(dx, dz); this.fx.lane(e.x, e.z, e.a, 13, 3.6, e.tt); } if (m === 'slam') { e.sx = e.x; e.sz = e.z; const l = Math.min(d, 9); e.ex = e.x + dx / d * l; e.ez = e.z + dz / d * l; e.T = e.tt; this.fx.mark(e.ex, e.ez, 4.4, e.tt); } audio.play('charge'); }
     } else if (e.st === 1) { e.tt -= dt; e.amp = 0.15; e.fl = Math.max(e.fl, 0.3 + 0.3 * Math.sin(this.clock * 40));
       if (e.m === 'slam') { const q = 1 - Math.max(0, e.tt) / e.T; e.x = lerp(e.sx, e.ex, q); e.z = lerp(e.sz, e.ez, q); e.y = Math.sin(q * PI) * 6; }
       if (e.m === 'hang') { const q = 1 - Math.max(0, e.tt) / e.T; e.x = lerp(e.sx, this.x + (e.sx - this.x) * 0.1, q); e.z = lerp(e.sz, this.z + (e.sz - this.z) * 0.1, q); e.y = q * Math.max(0, this.n * 0.95 - 1) + Math.sin(q * PI) * 3.5; e.a = Math.atan2(dx, dz); }   // salta a la torre
@@ -348,16 +353,17 @@ export class Game {
         else { if (e.m === 'slam') { e.y = 0; this.shake = 0.7; this.fx.boom(e.x, 0.2, e.z, 4.4, '#ffb01f'); audio.play('crash'); const q = hyp(this.x - e.x, this.z - e.z); if (q < 4.6) this.hurt(c.dmg, this.x - e.x, this.z - e.z, c.kick, 0.4, true); }
           if (e.m === 'fan') { const a = Math.atan2(dx, dz), n = rage ? 7 : 5; for (let i = 0; i < n; i++) this.ticket(e.x, 1.6, e.z, a + (i - (n - 1) / 2) * 0.27, { dmg: 7, kick: 6 }, 8.5); }
           if (e.m === 'hang') { if (this.n > 1) { this.mount(e, rage ? 2.9 : 3.5, 1); e.lv = this.n - 1; return; } e.y = 0; }
-          if (e.m === 'monkeys') for (let i = 0; i < (rage ? 4 : 3); i++) { const a = i * 1.8, s = this.spawn('mono', e.x + Math.cos(a) * 2.8, e.z + Math.sin(a) * 2.8); this.fx.smoke(s.x, 0.5, s.z, 3); }
+          if (e.m === 'pets') this.wild.pets(e, rage); const M = MOVES[e.m]; M?.go?.(this, e, this.sight(dx, dz, d, rage)); if (M?.run) { e.st = 3; return; }
           if (e.m === 'call') for (let i = 0; i < (rage ? 6 : 4); i++) { const a = i / 5 * PI * 2; const s = this.spawn(this.zone > 2 && i % 3 === 0 ? 'bomb' : e.k === 'boss2' ? 'case' : 'gang', e.x + Math.cos(a) * 2.5, e.z + Math.sin(a) * 2.5); this.fx.smoke(s.x, 0.5, s.z, 3); }
           e.st = 0; e.atk = rnd(1.6, 2.4); } }
-    } else { e.tt -= dt; e.x += e.cx * 15 * dt; e.z += e.cz * 15 * dt; e.amp = 1; e.ph += dt * 10; if (Math.random() < dt * 40) this.fx.smoke(e.x, 0.3, e.z, 1, '#ffffff', 2, 1); if (d < e.r + 0.9) { this.hurt(c.dmg, e.cx, e.cz, c.kick, 0.35, true); e.tt = 0; } if (e.tt <= 0) { e.st = 0; e.atk = rnd(1.8, 2.6); e.stun = 0.6; } }
+    } else if (e.st === 3) { if (MOVES[e.m].run(this, e, dt, this.sight(dx, dz, d, rage))) { e.st = 0; e.atk = rnd(1.8, 2.6); e.stun = 0.5; } }   // lo que hace cada jefe a su manera
+    else { e.tt -= dt; e.x += e.cx * 15 * dt; e.z += e.cz * 15 * dt; e.amp = 1; e.ph += dt * 10; if (Math.random() < dt * 40) this.fx.smoke(e.x, 0.3, e.z, 1, '#ffffff', 2, 1); if (d < e.r + 0.9) { this.hurt(c.dmg, e.cx, e.cz, c.kick, 0.35, true); e.tt = 0; } if (e.tt <= 0) { e.st = 0; e.atk = rnd(1.8, 2.6); e.stun = 0.6; } }
     if (e.st === 0 && d < e.r + 0.8 && this.clock > (e.hit2 || 0)) { e.hit2 = this.clock + 1.1; this.hurt(c.dmg * 0.5, dx, dz, c.kick * 0.5, 0.6); }
     this.bound(e); let hp = 0, mx = 0; for (const b of this.bosses) { hp += Math.max(0, b.hp); mx += b.max; } this.ui.bossHp(hp / mx);
   }
 
   /* ---------- Armas de los pisos ---------- */
-  near(x, z, r, skip) { let b = null, bd = r; for (const e of this.enemies) if (!e.dead && !e.on && !(e.boss && !e.land) && !skip?.has(e)) { const d = hyp(e.x - x, e.z - z) - (e.boss ? e.r : 0); if (d < bd) { bd = d; b = e; } } return b; }
+  near(x, z, r, skip) { let b = null, bd = r; for (const e of this.enemies) if (!e.dead && !e.on && !e.hid && !(e.boss && !e.land) && !skip?.has(e)) { const d = hyp(e.x - x, e.z - z) - (e.boss ? e.r : 0); if (d < bd) { bd = d; b = e; } } return b; }
   aoe(x, z, r, dmg, o = {}) { for (const e of this.enemies) { if (e.dead) continue; const dx = e.x - x, dz = e.z - z, d = hyp(dx, dz); if (d < r + e.r) this.damage(e, dmg, { dx: dx / (d || 1), dz: dz / (d || 1), k: 7, crit: true, ...o }); } }
   updateFloors(dt) {
     const f = this.sim.f; tie(f, (o, low, c) => this.joined(o, low, c)); let gym = 0, cas = 0, bankAbove = 0; for (const o of f) { if (o.k === 'gym') gym += GYM_SPEED * (0.6 + 0.4 * o.lvl); if (o.k === 'casino') cas += CASINO_CRIT * (0.6 + 0.4 * o.lvl); } this.crit = Math.min(0.75, BASE_CRIT + cas);
@@ -435,7 +441,7 @@ export class Game {
       // el origen del modelo es su base: se dibuja girando alrededor de su centro
       D.set(0, -0.475, 0).applyQuaternion(f.m.quaternion); p.set(f.x + D.x, f.y + 0.475 + D.y + Math.abs(D.x + D.z) * 0.25, f.z + D.z);
       if (!f.down) continue; f.left -= dt; const u = f.m.material.userData.u; u.uFlash.value = f.left < 2 && Math.sin(this.clock * (f.left < 1 ? 34 : 20)) > 0 ? 0.55 : 0;
-      for (const e of this.enemies) if (!e.dead && e.y < 1 && hyp(e.x - f.x, e.z - f.z) < e.r + 0.95) { f.hpL -= dt * (e.c.big ? 3 : 0.55); u.uFlash.value = Math.max(u.uFlash.value, 0.4); }
+      for (const e of this.enemies) if (!e.dead && !e.hid && e.y < 1 && hyp(e.x - f.x, e.z - f.z) < e.r + 0.95) { f.hpL -= dt * (e.c.big ? 3 : 0.55); u.uFlash.value = Math.max(u.uFlash.value, 0.4); }
       const tm = this.timers[ti++]; if (tm) { tm.visible = true; tm.position.set(f.x, 0.08, f.z); tm.scale.setScalar(1.5); const uu = tm.material.uniforms; uu.k.value = f.left / this.k.loose; uu.c.value.set(f.left < 2 ? '#ff3b30' : '#ffffff'); uu.w.value = 0.14; }
       if (this.state === 'dead') { if (f.left < 3.4) f.left = Math.min(f.left, 9); continue; }
       if (hyp(f.x - this.x, f.z - this.z) < 1.95 && f.age > 0.45 && f.y < 1.6) { f.fly = 0; f.y = p.y; u.uFlash.value = 0; this.stats.saved++; this.fx.ring(f.x, f.z, 2.4, '#7dff8a', 0.35); this.fx.num.add(tr('¡SALVADO!'), f.x, 1.8, f.z, { c: '#7dff8a', s: 0.75 }); audio.play('charge'); buzz(15); }
@@ -492,7 +498,7 @@ export class Game {
     if (play && this.wait && this.input.m > 0) this.wait = false; const hold = play && this.wait;   // la primera vez nada se mueve hasta que tocas
     const rest = play && this.raid?.rest > 0; if (rest) this.breathe(rdt); else if (play && !hold) { this.t += dt; if (this.clock - this.lastHurt > PLAYER.regenDelay) this.hp = Math.min(this.maxHp, this.hp + PLAYER.regen * dt); this.direct(dt); }
     // movimiento
-    this.maxV = PLAYER.speed * this.k.speed * (calm ? this.world.pace : 1 - PLAYER.weight * this.n); this.stun -= dt; const I = this.input, k = move && this.stun <= 0 ? I.m : 0, b = this; drive(b, I.x * k * this.maxV, I.z * k * this.maxV, this.n, dt, this.shoes || PLAYER);
+    this.maxV = PLAYER.speed * this.k.speed * (calm ? this.world.pace : (1 - PLAYER.weight * this.n) * (this.bog > 0 ? 0.55 : 1)); this.stun -= dt; const I = this.input, k = move && this.stun <= 0 ? I.m : 0, b = this; drive(b, I.x * k * this.maxV, I.z * k * this.maxV, this.n, dt, this.shoes || PLAYER);
     this.x += this.vx * dt; this.z += this.vz * dt; const v = hyp(this.vx, this.vz), hit = this.world.collide(this, 0.6); if (hit) { const q = this.vx * hit[0] + this.vz * hit[1]; if (q < 0) { this.vx -= hit[0] * q; this.vz -= hit[1] * q; } }
     if (calm && this.stroll.map) this.vx = this.vz = 0; else if (calm) { const h = this.world.hold(this); if (h) { const q = this.vx * h[0] + this.vz * h[1]; if (q > 0) { this.vx -= h[0] * q; this.vz -= h[1] * q; } } } else { const rr = hyp(this.x, this.z), lim = R + 0.4; if (rr > lim) { const nx = this.x / rr, nz = this.z / rr; this.x = nx * lim; this.z = nz * lim; const q = this.vx * nx + this.vz * nz; if (q > 0) { this.vx -= nx * q; this.vz -= nz * q; } } }
     if (play) for (const r of this.world.rocks) { r.cd -= dt; if (r.cd <= 0 && v > 2.6 && hyp(r.x - this.x, r.z - this.z) < r.r + 0.42) this.trip(r, v); }
@@ -502,7 +508,7 @@ export class Game {
     // torre
     if (this.n) { const br = this.sim.step(dt, this.x, this.z, this.vx, this.vz); if (br >= 0 && !rest && (move || st === 'dead')) this.collapse(br); if (this.sim.tension > 0.72 && move) audio.play('creak', this.sim.tension); } else this.sim.tension = 0;
     if (act) { this.updateWhip(dt); this.updateDrift(dt); } this.poseTower(dt); this.ties.draw(act && st !== 'dead' ? this.sim.f : [], this.clock, dt); if (calm) { this.stroll.update(rdt); this.updatePicks(dt); }
-    this.extra.update(rest || hold ? 0 : dt); if (act) { this.hazards.update(dt); this.updateFloors(dt); this.updateEnemies(hold ? 0 : dt); this.updateShots(dt); this.updatePicks(dt); this.updateLoose(dt); this.updatePads(dt); }
+    this.extra.update(rest || hold ? 0 : dt); if (act) { this.hazards.update(dt); this.wild.update(dt); this.updateFloors(dt); this.updateEnemies(hold ? 0 : dt); this.updateShots(dt); this.updatePicks(dt); this.updateLoose(dt); this.updatePads(dt); }
     if (st === 'dead' || st === 'won') {
       this.endT += rdt; if (st === 'won') this.party.update(rdt);
       if (this.endT > (st === 'won' ? this.party.end : this.inf ? 3.8 : 2.6) && !this.sent) { this.sent = true; const win = st === 'won', value = win ? this.value + [...this.picks.map(p => p.v), ...this.loose.map(f => f.value)].reduce((a, v) => a + v, 0) : this.final.value; if (this.inf) this.ui.resultsInf({ m: this.metres, reto: this.inf.reto, photo: this.photo, stats: this.stats }); else this.ui.results({ win, value, stats: this.stats, zone: this.zone, land: this.land, who: this.bosses.map(b => +b.k.slice(4)), floors: this.sim.f.map(f => ({ k: f.k, lvl: f.lvl, value: f.value })), raid: this.raid, keep: win ? 1 : DEATH_KEEP }); }
@@ -513,7 +519,7 @@ export class Game {
   /* ---------- Asalto a un barrio: tres rondas con la misma torre ---------- */
   // Fin de ronda: el campo queda limpio, los pisos caídos vuelven, se recupera algo de vida y se recoge lo que haya por el suelo
   breakUp() {
-    const R = this.raid; R.rest = 1.7; this.hazards.reset(); this.sim.calm = true; this.sim.whip = null; this.charged = false; this.chargeK = 0; this.slow(0.4, 0.5); this.fx.ring(this.x, this.z, 16, '#ffd21f', 0.8); this.fx.ring(this.x, this.z, 9, '#ffffff', 0.5); audio.play('win'); buzz([40, 40, 90]);
+    const R = this.raid; R.rest = 1.7; this.hazards.reset(); this.wild.reset(); this.sim.calm = true; this.sim.whip = null; this.charged = false; this.chargeK = 0; this.slow(0.4, 0.5); this.fx.ring(this.x, this.z, 16, '#ffd21f', 0.8); this.fx.ring(this.x, this.z, 9, '#ffffff', 0.5); audio.play('win'); buzz([40, 40, 90]);
     for (const e of this.enemies) if (!e.dead) { e.on = false; e.hp = e.prize = 0; this.kill(e, { dx: e.x - this.x, dz: e.z - this.z, k: 12 }); } this.shots = this.shots.filter(s => !s.foe); this.gather();
     const h = Math.min(this.maxHp - this.hp, this.maxHp * HEAL); if (h > 0.5) { this.hp += h; this.fx.num.add('+' + Math.round(h), this.x, 2.8, this.z + 0.6, { c: '#6dffb0', s: 1.1, life: 1.2 }); this.fx.ring(this.x, this.z, 3, '#6dffb0', 0.6); audio.play('heal'); } this.ui.hush(); this.ui.shout(tr('¡RONDA GANADA!'), 'good');
   }
@@ -528,15 +534,15 @@ export class Game {
     if (this.inf) this.warm(); else if (this.t >= BOSS_AT && !this.bosses.length) this.spawnBoss();
     const heat = this.heat;
     const alive = this.enemies.reduce((a, e) => a + (e.dead ? 0 : 1), 0), capN = this.boss ? 10 : 13 + this.wave * 6 + heat * 2; this.spawnT -= dt;
-    if (this.spawnT <= 0 && alive < Math.min(capN, 52)) { this.spawnT = (this.boss ? 1.4 : Math.max(0.34, 0.95 - this.wave * 0.1 - heat * 0.04)) / this.k.rush; const m = [...MIX, ...(this.land ? LANDS[this.land].wild || [['mono', 1, 1, 0]] : [])].filter(o => heat >= o[3] && this.wave >= o[2]).map(o => [o[0], o[1] * (o[3] && o[3] === heat ? 1.8 : 1)]), n = this.wave >= 2 && Math.random() < 0.3 ? 3 : 1; let tot = 0; for (const o of m) tot += o[1]; let r = rnd(tot), k = m[0][0]; for (const o of m) if ((r -= o[1]) <= 0) { k = o[0]; break; } const max = { brute: 2 + heat, thief: (LANDS[this.land || 0].thief || 1) + (heat > 8), bomb: 3 + (heat >> 1), mono: 4 + this.wave }[k]; if (max && this.enemies.filter(e => e.k === k).length >= max) k = m[0][0]; const e = this.spawn(k); if (n > 1 && !max) for (let i = 1; i < n; i++) this.spawn(k, e.x + rnd(-1.4, 1.4), e.z + rnd(-1.4, 1.4)); }
+    if (this.spawnT <= 0 && alive < Math.min(capN, 52)) { this.spawnT = (this.boss ? 1.4 : Math.max(0.34, 0.95 - this.wave * 0.1 - heat * 0.04)) / this.k.rush; const m = [...MIX, ...(this.land ? LANDS[this.land].wild : [])].filter(o => heat >= o[3] && this.wave >= o[2]).map(o => [o[0], o[1] * (o[3] && o[3] === heat ? 1.8 : 1)]), n = this.wave >= 2 && Math.random() < 0.3 ? 3 : 1; let tot = 0; for (const o of m) tot += o[1]; let r = rnd(tot), k = m[0][0]; for (const o of m) if ((r -= o[1]) <= 0) { k = o[0]; break; } const max = { brute: 2 + heat, thief: (LANDS[this.land || 0].thief || 1) + (heat > 8), bomb: 3 + (heat >> 1), pato: 8 + this.wave * 2 }[k] || (R && k === LANDS[this.land].wild[0][0] ? 4 + this.wave : 0); if (max && this.enemies.filter(e => e.k === k).length >= max) k = m[0][0]; const e = max ? this.wild.brood(k) : this.spawn(k); if (n > 1 && !max) for (let i = 1; i < n; i++) this.spawn(k, e.x + rnd(-1.4, 1.4), e.z + rnd(-1.4, 1.4)); }
   }
 
   /* ---------- Pintar instancias ---------- */
   pose(dt) {
     const cnt = {}, bl = this.blobs.visible; let bn = 0; const blob = (x, z, r) => { if (bl && bn < 100) { O.position.set(x, 0.04, z); O.rotation.set(0, 0, 0); O.scale.set(r, 1, r); O.updateMatrix(); this.blobs.setMatrixAt(bn++, O.matrix); } };
     for (const e of this.enemies) {
-      const m = this.pool[e.k], i = cnt[e.k] = (cnt[e.k] ?? -1) + 1; if (i >= m.instanceMatrix.count) { cnt[e.k]--; continue; }
-      const w = e.dead ? 0 : Math.sin(e.ph) * 0.09 * (e.amp ?? 0), s = e.s * (0.3 + 0.7 * e.pop) * (e.dead ? Math.max(0.55, 1 - e.tt * 0.4) : 1), sq = e.fl > 0.6 ? 1.12 : 1; O.position.set(e.x, Math.max(-1, e.y) + (e.dead ? 0.5 : Math.abs(Math.cos(e.ph)) * 0.07 * this.k.hop * (e.amp ?? 0)), e.z); if (e.dead) O.rotation.set(e.tt * e.sp, e.a, 0); else O.rotation.set(e.stun > 0 ? 0.1 * Math.sin(this.clock * 20) : 0, e.a, w); O.scale.set(s * sq, s / sq, s * sq); O.updateMatrix(); m.setMatrixAt(i, O.matrix); m.userData.fx.setXYZW(i, e.fl > 0.5 ? (e.c.big ? 0.5 : 1) : 0, e.ph, e.amp ?? 0.7, e.gold ? 2 : !e.dead && (e.slow > 0 || e.stun > 0) ? 1 : 0); blob(e.x, e.z, e.r * 1.1 * e.s);
+      const k = e.form || e.k, m = this.pool[k] || this.breed(k), i = cnt[k] = (cnt[k] ?? -1) + 1; if (i >= m.instanceMatrix.count) { cnt[k]--; continue; }
+      const w = e.dead ? 0 : Math.sin(e.ph) * 0.09 * (e.amp ?? 0), s = e.s * (0.3 + 0.7 * e.pop) * (e.dead ? Math.max(0.55, 1 - e.tt * 0.4) : 1), sq = e.fl > 0.6 ? 1.12 : 1; O.position.set(e.x, Math.max(-1, e.y) + (e.lift || 0) * e.s + (e.dead ? 0.5 : Math.abs(Math.cos(e.ph)) * 0.07 * this.k.hop * (e.amp ?? 0)), e.z); if (e.rx) O.rotation.set(e.rx, e.a, 0, 'YXZ'); else if (e.dead) O.rotation.set(e.tt * e.sp, e.a, 0); else O.rotation.set(e.stun > 0 ? 0.1 * Math.sin(this.clock * 20) : 0, e.a, w); O.scale.set(s * sq, s / sq, s * sq); O.updateMatrix(); O.rotation.order = 'XYZ'; m.setMatrixAt(i, O.matrix); m.userData.fx.setXYZW(i, e.fl > 0.5 ? (e.c.big ? 0.5 : 1) : 0, e.ph, e.amp ?? 0.7, e.gold ? 2 : !e.dead && (e.slow > 0 || e.stun > 0) ? e.boss ? 0.35 : 1 : 0); blob(e.x, e.z, e.r * 1.1 * e.s);
     }
     for (const k in this.pool) { const m = this.pool[k]; m.count = (cnt[k] ?? -1) + 1; m.visible = m.count > 0; if (m.count) { m.instanceMatrix.needsUpdate = true; m.userData.fx.needsUpdate = true; } }
     const ic = {}; const put = (k, x, y, z, rx, ry, rz, s = 1) => { const m = this.items[k], i = ic[k] = (ic[k] ?? -1) + 1; if (i >= m.instanceMatrix.count) { ic[k]--; return; } O.position.set(x, y, z); O.rotation.set(rx, ry, rz); O.scale.setScalar(s); O.updateMatrix(); m.setMatrixAt(i, O.matrix); };
@@ -544,6 +550,7 @@ export class Game {
     for (const s of this.shots) { if (s.kind === 'coffee') continue; if (s.kind === 'rocket') { O.position.set(s.x, s.y, s.z); O.up.set(0, 1, 0); D.set(s.x + s.dx, s.y + s.dy, s.z + s.dz); O.lookAt(D); const m = this.items.rocket, i = ic.rocket = (ic.rocket ?? -1) + 1; if (i < 40) { O.scale.setScalar(1.3); O.updateMatrix(); m.setMatrixAt(i, O.matrix); } else ic.rocket--; } else if (s.kind === 'pizza') put('pizza', s.x, s.y, s.z, 0.15, s.t * 16, 0, 1.5); else if (s.kind === 'ticket') put('ticket', s.x, s.y, s.z, 0.3, s.a, Math.sin(s.t * 14) * 0.5, 1.15); else put(s.kind, s.x, s.y, s.z, s.t * 9, s.t * 5, 0, s.kind === 'bell' ? 1.05 : s.kind === 'scoop' ? 1.5 : 1.3); }
     for (const q of this.drones) put('drone', q.x, q.y, q.z, 0.12, this.clock * 2, 0, 1.25);
     for (const q of this.dogs) put('dog', q.x, Math.abs(Math.sin(q.ph)) * 0.16 + Math.sin((q.jump || 0) * PI) * 0.5, q.z, 0, q.a, 0, 1.25);
+    for (const l of this.wild.lobs) put(l.kind, l.x, l.y, l.z, l.t * 5, l.t * 3, 0, l.kind === 'snow' ? 1.9 : 1.5);
     for (const f of this.hazards.safes) put('safe', f.x, f.y, f.z, 0, f.ry, 0, 1.15);
     if (this.laserK > 0.05) for (const l of this.lasers) { const m = this.items.laser, i = ic.laser = (ic.laser ?? -1) + 1; if (i > 39) { ic.laser--; break; } O.position.set(this.x, 1.05, this.z); O.rotation.set(0, l.a, 0); O.scale.set(1 + this.swipe * 0.3, 1, l.len); O.updateMatrix(); m.setMatrixAt(i, O.matrix); }
     for (const k in this.items) { const m = this.items[k]; m.count = (ic[k] ?? -1) + 1; m.visible = m.count > 0; if (m.count) m.instanceMatrix.needsUpdate = true; }

@@ -38,7 +38,7 @@ async function tune() {
     if (boss) ahead = setTimeout(() => songs && file(2).catch(() => {}), 60e3);   // la del jefe se baja con la partida en marcha, para que entre a tiempo
   } catch { if (aim === k) aim = 3; }   // sin conexión: se juega sin música y se prueba en el siguiente cambio
 }
-const GAP = { cash: 0.045, hit: 0.05, boom: 0.08, creak: 0.28, shot: 0.07, zap: 0.1, step: 0.2, laser: 0.14, bite: 0.12, firework: 0.12, note: 0.02, heal: 0.2 };
+const GAP = { cash: 0.045, hit: 0.05, boom: 0.08, creak: 0.28, shot: 0.07, zap: 0.1, step: 0.2, laser: 0.14, bite: 0.12, firework: 0.12, swoosh: 0.12, note: 0.02, heal: 0.2 };
 function tone(t, f0, f1, dur, type = 'square', g = 0.2, out = master) { const o = ac.createOscillator(), a = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); a.gain.setValueAtTime(0.0001, t); a.gain.linearRampToValueAtTime(g, t + 0.006); a.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(a).connect(out); o.start(t); o.stop(t + dur + 0.02); }
 function hiss(t, dur, freq, g = 0.3, type = 'lowpass', f1 = freq, out = master, q = 0.8) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), a = ac.createGain(); s.buffer = noise; s.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(freq, t); if (f1 !== freq) f.frequency.exponentialRampToValueAtTime(f1, t + dur); a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(f).connect(a).connect(out); s.start(t, Math.random() * 0.8); s.stop(t + dur + 0.02); }
 let combo = 0, comboT = 0, streak = 0, streakT = -99;
@@ -59,6 +59,7 @@ const SFX = {
   event(t) { [0, 0.13, 0.26].forEach((d, i) => { tone(t + d, i === 1 ? 740 : 988, i === 1 ? 740 : 988, 0.12, 'square', 0.08); tone(t + d, i === 1 ? 370 : 494, i === 1 ? 370 : 494, 0.12, 'triangle', 0.14); }); },
   thud(t) { tone(t, 120, 50, 0.14, 'sine', 0.35); hiss(t, 0.08, 800, 0.2); },
   creak(t, v) { tone(t, 180 + v * 90, 120 + v * 130, 0.22, 'sawtooth', 0.05 + v * 0.05); },
+  swoosh(t) { hiss(t, 0.34, 700, 0.3, 'bandpass', 2600, master, 1.8); },
   whip(t) { hiss(t, 0.65, 500, 0.7, 'bandpass', 3800, master, 1.6); tone(t + 0.1, 200, 900, 0.4, 'sawtooth', 0.12); tone(t + 0.45, 160, 40, 0.3, 'sine', 0.6); },
   boom(t) { hiss(t, 0.35, 1500, 0.5, 'lowpass', 120); tone(t, 130, 35, 0.32, 'sine', 0.5); },
   shot(t) { tone(t, 620, 260, 0.07, 'square', 0.05); },

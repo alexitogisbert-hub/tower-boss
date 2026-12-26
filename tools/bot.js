@@ -11,7 +11,7 @@ window.__bot = (g, skill = 0.7) => {
     const avoid = (x, z, r, k) => { const dx = g.x - x, dz = g.z - z, d = h(dx, dz); if (d < r) { const f = (r - d) / r * k * skill; const s = Math.sign(dx * vz - dz * vx) || 1; vx += dx / d * f * .6 + dz / d * f * s * -.9; vz += dz / d * f * .6 - dx / d * f * s * -.9; } };
     for (const r of g.world.rocks) avoid(r.x, r.z, 2.4, 2.2); for (const s of g.world.solids) avoid(s.x, s.z, s.r + 1.6, 2);
     for (const e of g.enemies) if (!e.dead && e.c.big && !e.c.van) avoid(e.x, e.z, e.boss ? 6 : 4.5, e.st ? 3.2 : 1.2);
-    for (const e of g.enemies) if (!e.dead && e.c.bomb && e.st) avoid(e.x, e.z, 4, 4); for (const s of g.hazards.safes) if (!s.hit) avoid(s.x, s.z, 3.4, 4);
+    for (const e of g.enemies) if (!e.dead && e.c.bomb && e.st) avoid(e.x, e.z, 4, 4); for (const s of g.hazards.safes) if (!s.hit) avoid(s.x, s.z, 3.4, 4); for (const s of g.wild?.hits || []) avoid(s.x, s.z, s.r + 1.3, 4); for (const e of g.enemies) if (e.k === 'topo' && e.st === 1) avoid(e.x, e.z, 3.2, 4); if (g.wild?.beam.visible) avoid(g.wild.beam.position.x, g.wild.beam.position.z, 4, 5);
     const n = h(vx, vz) || 1; vx /= n; vz /= n; const m = goal ? 1 : 0;
     // mano humana: el pulgar no salta, gira con suavidad proporcional a la habilidad y a la altura
     const calm = 1 / (0.045 + skill * 0.012 * g.n * (urgent ? 0.6 : 1)); const k = 1 - Math.exp(-calm * dt); st.x += (vx * m - st.x) * k; st.z += (vz * m - st.z) * k; const M = h(st.x, st.z);

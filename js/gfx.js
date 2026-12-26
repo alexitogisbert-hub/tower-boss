@@ -109,7 +109,9 @@ export class B {
 // Uniformes compartidos por toda la escena
 export const shared = { uRim: { value: new T.Color('#ffffff') }, uRimK: { value: 0.3 }, uGlow: { value: 1 }, uLine: { value: 0.03 }, uTime: { value: 0 }, uDance: { value: 1 }, uHouse: { value: 1 }, uThump: { value: 0 }, uWind: { value: new T.Vector2() } };
 
-const LIMB = `if (aFx.y != 0.) {
+// Extremidades: [amplitud, altura del pivote]. Con el pivote en negativo no giran: aletean, más cuanto más lejos del cuerpo
+const LIMB = `if (aFx.z < 0.) transformed.y += sin(iFx.y) * iFx.z * aFx.y * abs(transformed.x);
+        else if (aFx.y != 0.) {
           float a = sin(iFx.y) * iFx.z * aFx.y; float cs = cos(a), sn = sin(a);
           vec2 q = vec2(transformed.y - aFx.z, transformed.z);
           transformed.y = aFx.z + q.x * cs - q.y * sn; transformed.z = q.x * sn + q.y * cs;

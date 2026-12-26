@@ -63,7 +63,7 @@ async function boot() {
     },
     // Bajar a pasear por ella, desde el barrio que se está mirando o el último ganado
     walk(at = home()) { const c = save.d.city, own = at < c.z.length + (c.built ? 1 : 0) ? at : c.z.length - 1, live = map.on && own === at, [x, z] = town.at(own); map.close(); if (!live) loadCity(own); ui.screen('city'); game.walk([x, z + (own === c.z.length ? 9 : 4)], own); audio.music(0); mode = 'game'; snap = !live; hudH = 0; },
-    here: () => site(game.x, game.z).i, quality: () => quality(),
+    here: () => site(game.x, game.z).i, quality: () => quality(), pause: v => pause(v),
     // Batalla en la zona i, sin cortes: todo se desplaza para que esa plaza sea el centro. Si ya es tuya, es la revancha
     fight(i = save.d.city.z.length) { const [x, z] = town.at(i), live = game.state === 'calm', px = game.x - x, pz = game.z - z; if (cur !== CITY) loadCity(i); if (pid !== null) up(); town.fight(i); game.start(0, null, i); ui.boss(false); go(); if (live) { if (!map.on) { game.x = px; game.z = pz; } lx -= x; lz -= z; snap = false; } map.close(); count('zona'); },
     // Siempre en el mismo barrio y con lo mismo para todos: así los metros se pueden comparar
@@ -107,8 +107,8 @@ async function boot() {
   const up = e => { if (e && e.pointerId !== pid) return; pid = null; stick.hidden = true; game.input = { x: game.input.x, z: game.input.z, m: 0 }; };
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) touch.addEventListener(t, e => { drop(e); up(e); });
   const KEY = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' };
-  addEventListener('keydown', e => { const k = KEY[e.code]; if (k && mode === 'game') { keys.add(k); e.preventDefault(); } if ((e.code === 'Enter' || e.code === 'Space') && document.activeElement === document.body) { if (!$('menu').hidden) $('play').click(); else if (!$('end').hidden) $('again').click(); else if (map.on) $('siege').click(); } }); addEventListener('keyup', e => keys.delete(KEY[e.code])); addEventListener('blur', () => { keys.clear(); if (pid !== null) up(); });
-  for (const ev of ['pointerup', 'touchend', 'keydown']) addEventListener(ev, () => { if (!document.hidden) audio.init(); }, { capture: true, passive: true });   // en la primera visita no se pulsa ningún botón antes de jugar
+  addEventListener('keydown', e => { if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat && (paused || game.state === 'play')) pause(!paused); const k = KEY[e.code]; if (k && mode === 'game') { keys.add(k); e.preventDefault(); } if ((e.code === 'Enter' || e.code === 'Space') && document.activeElement === document.body) { if (!$('menu').hidden) $('play').click(); else if (!$('end').hidden) $('again').click(); else if (map.on) $('siege').click(); } }); addEventListener('keyup', e => keys.delete(KEY[e.code])); addEventListener('blur', () => { keys.clear(); if (pid !== null) up(); });
+  for (const ev of ['pointerup', 'touchend', 'keydown']) addEventListener(ev, () => { if (!document.hidden && !paused) audio.init(); }, { capture: true, passive: true });   // en la primera visita no se pulsa ningún botón antes de jugar
   // Abierto desde el icono de inicio, a pantalla completa: Android pinta la barra del reloj de un color liso y no deja ver el juego detrás. El navegador exige un toque;
   // no vale el de compartir, que necesita el suyo, ni con los ajustes abiertos, que quedarían debajo. Con el icono instalado desde app.webmanifest ya sale así desde el principio
   const APP = matchMedia('(display-mode: standalone) and (pointer: coarse)');
@@ -117,8 +117,9 @@ async function boot() {
   addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('gesturestart', e => e.preventDefault());
   function keyboard(dt) { if (pid !== null) return; const x = keys.has('r') - keys.has('l'), z = keys.has('d') - keys.has('u'), n = Math.hypot(x, z); if (n) { kb = [x / n, z / n, Math.min(1, kb[2] + dt * 9)]; } else kb[2] = Math.max(0, kb[2] - dt * 12); if (n || kb[2] > 0 || game.input.k) game.input = { x: kb[0], z: kb[1], m: kb[2], k: true }; }
 
-  /* ---- Pausa automática al salir de la app ---- */
-  let paused = false; document.addEventListener('visibilitychange', () => { audio.pause(document.hidden); if (document.hidden && mode === 'game' && (game.state === 'play' || game.state === 'won' || game.state === 'calm')) { paused = true; $('pause').hidden = false; if (pid !== null) up(); } }); $('pause').onclick = () => { paused = false; $('pause').hidden = true; audio.init(); };
+  /* ---- Pausa: con su botón, con Escape, o sola al salir de la app ---- */
+  let paused = false; function pause(on) { if (on === paused || (on && (mode !== 'game' || !['play', 'won', 'calm'].includes(game.state)))) return; paused = on; ui.pause(on, game); if (!on) return audio.init(); if (pid !== null) up(); keys.clear(); setTimeout(() => { if (paused) audio.pause(true); }, 150); }   // lo que tarda en sonar el toque
+  document.addEventListener('visibilitychange', () => { audio.pause(document.hidden || paused); if (document.hidden) pause(true); });
 
   /* ---- Cámara ---- */
   const cp = new T.Vector3(), look = new T.Vector3(); let D = 30, th = 0.87, aim = 0.1, yaw = 0, lx = 0, lz = 0, snap = true, shT = 0, frameM = null, hudH = 0, off = 0;

@@ -1,5 +1,5 @@
 // Interfaz DOM: marcador, menú, mejoras y resultado.
-import { FLOORS, UPGRADES, MASTER, CARRIERS, DRIFT, BOSS_AT, INF, upCost, masterCost, news } from './config.js';
+import { FLOORS, UPGRADES, MASTER, CARRIERS, DRIFT, BOSS_AT, DEATH_KEEP, INF, upCost, masterCost, news } from './config.js';
 import { BOSSES, placeName, placeLight } from './places.js';
 import { money } from './game.js';
 import { audio } from './audio.js';
@@ -55,8 +55,14 @@ export class UI {
     document.addEventListener('click', e => { const b = e.target.closest?.('button'); if (b?.isConnected && !b.dataset.buy) boing(b); }); document.addEventListener('touchstart', () => {}, { passive: true });
     $('again').onclick = () => { audio.play('tap'); this.skip(); count('repite'); this.wipe(() => this.wasInf ? app.inf() : this.nextZone === CITY ? app.city(this.nextAt) : app.play(this.nextZone)); }; $('toMenu').onclick = () => { audio.play('tap'); this.skip(); this.wipe(() => { this.tab = 'up'; app.menu(!this.wasInf); }); };
     $('home').onclick = () => { audio.play('tap'); if (this.at === 'city') return app.city(app.here()); this.wipe(() => { app.menu(); }); };   // paseando, vuelve al mapa; desde el mapa, al menú
+    $('halt').onclick = () => { audio.play('tap'); app.pause(true); }; $('pause').onclick = e => { const b = e.target.closest('button')?.id; if (b === 'leave') { audio.init(); this.wipe(() => { const at = this.quit(this.game); app.pause(false); if (at) app.city(at); else app.menu(); }); } else if (b || e.target === $('pause')) app.pause(false); };   // tocar fuera también sigue
     this.sound();
   }
+  // Pausa. Solo se puede salir con la partida viva: ganando ya has ganado, y paseando por la ciudad hay otro botón
+  pause(on, g) { this.game = g; $('pause').hidden = !on; if (!on) return; $('leave').hidden = g.state !== 'play'; $('pTake').textContent = t('Te llevas {}', money(this.take(g))); $('resume').focus({ preventScroll: true }); }
+  // Salir a medias paga como caer en ese momento, pero sin contar el dinero con que se empieza: si no, entrar y salir daría dinero gratis
+  take(g) { return g.inf ? g.metres * INF.pay : Math.round(Math.max(0, g.value - g.stake) * DEATH_KEEP); }
+  quit(g) { const d = this.save.d, v = this.take(g); d.capital += v; d.earned += v; d.runs++; if (g.inf && g.metres > (d.inf || 0)) d.inf = g.metres; this.save.write(); return g.land; }
   sound() { const d = this.save.d; audio.set(!d.mute, !d.quiet); $('swMus').setAttribute('aria-checked', !d.quiet); $('swSfx').setAttribute('aria-checked', !d.mute); }
   // menu · game · end · map: tu ciudad desde arriba · city: paseando por ella
   screen(s) { this.at = s; $('deal').hidden = true; const calm = s === 'city' || s === 'map'; clearTimeout(this.bt); if (s !== 'game' && !calm) for (const i of ['banner', 'shout']) $(i).className = ''; $('vig').style.opacity = 0; this.vig = 0; $('menu').hidden = s !== 'menu'; $('hud').hidden = s !== 'game' && !calm; $('hud').classList.toggle('calm', calm); $('home').hidden = !calm; $('home').firstElementChild.firstElementChild.setAttribute('href', s === 'city' ? '#i-map' : '#i-home'); $('city').hidden = s !== 'map'; $('end').hidden = s !== 'end'; if (s !== 'game') { $('stick').hidden = true; $('hint').hidden = true; } }
@@ -131,6 +137,7 @@ export class UI {
   set(id, v) { if (this.last[id] !== v) { this.last[id] = v; $(id).textContent = v; return true; } }
   width(id, v) { v = Math.round(v * 200) / 2; if (this.last[id] !== v) { this.last[id] = v; $(id).style.width = v + '%'; } }
   hud(g) {
+    const live = g.state === 'play'; if (live !== this.live) { this.live = live; $('halt').hidden = !live; }
     const c = Math.floor(g.cash); if (this.set('cash', money(c)) && c > this.shownCash) { const e = $('cash'); e.classList.add('up'); clearTimeout(this.ct); this.ct = setTimeout(() => e.classList.remove('up'), 90); } this.shownCash = c;
     this.set('val', g.inf ? (g.state === 'dead' ? g.metres : g.n * INF.floor) + ' m' : money(g.value)); if (g.inf) { this.width('goalFill', Math.min(1, g.n * INF.floor / g.goal.at)); this.set('goalT', t(g.goal.kind === 'reto' ? 'Reto: {} m' : g.goal.kind === 'best' ? 'Récord: {} m' : 'Siguiente: {} m', g.goal.at)); }
     const hot = g.hot > 0; if (hot !== this.hotOn) { this.hotOn = hot; $('x2').hidden = !hot; if (hot) pop($('x2'), 1.5, -8); } if (hot) this.width('x2Fill', g.hot / DRIFT.last);

@@ -370,7 +370,9 @@ const NOCHE = {
 const WALLS = ['#ff7f5e', '#ffb09a', '#ffc94d', '#fff0d8', '#35b8a6', '#f2587a'], CIUDAD = {
   valla(b, i) { b.box(0.2, 0.36, 2.1, '#ffffff', 0, 0.58, 0, { c: 0.07 }); for (const t of [-0.72, 0, 0.72]) b.box(0.22, 0.37, 0.36, '#ff3b30', 0, 0.58, t, { c: 0.02, line: false }); for (const t of [-0.75, 0.75]) b.box(0.3, 0.42, 0.18, '#4a4152', 0, 0.21, t, { c: 0.05 }); },
   planta: (b, x, z, k, r2, front, th) => tree(b, x, z, k, th.night, r2() < 0.36), farola: (b, x, z, th) => lamp(b, x, z, th.night), casa: c => building(c.b, c.th, c.x, c.z, 5.6 + c.r() * 1.4, c.h, 5.6 + c.r() * 1.4, c.r, c.r2, c.chim, c.signs) };
-export const BOSSES = ['Don Fajardo', 'Doña Virtudes', 'Monopolio S. A.', 'Don Gorilón'];
+// Los tres primeros se turnan en los niveles. Los demás, uno por barrio de tu ciudad. Mismo orden que BOSS, en config.js
+export const BOSSES = ['Don Fajardo', 'Doña Virtudes', 'Monopolio S. A.', 'Don Gorilón', 'Búfalo Billete', 'Capitán Pulpo', 'Yeti Montaña', 'Don Bulldozer', 'Doña Trompa', 'DJ Búho', 'Don Tiburón', 'El Casero Cósmico'];
+export const SAYS = ['El barrio es suyo. Dice él', 'Papeles, por favor', 'Viene a comprarte', 'Este árbol es suyo. Y el de al lado', 'Primero embiste. Luego, también', 'Ocho brazos y ninguno paga', 'Aquí el frío también lo cobra', 'Viene a tirarlo todo', 'Te aspira y luego te escupe', 'Esta noche pincha él', 'Presta al 300 % y no avisa', 'La Luna entera es de alquiler'];
 // solids: qué hace de obstáculo en cada una de las cuatro esquinas. El hueco que ocupa cada letra es fijo: A 1,35 · B, D, N, M y P 1,2 · C 1,95
 export const PLACES = [
   { name: 'El Barrio', kit: CIUDAD, floor: 'losa', cones: true, via: ['TAXI', 'BUS', 'DESPACIO'], solids: ['kiosk', 'planter', 'fountain', 'planter'], sway: 2, clouds: '#ffffff',

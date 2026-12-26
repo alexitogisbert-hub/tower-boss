@@ -64,6 +64,7 @@
   <symbol id="i-coin" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22Zm-1.500 4h3v1.700c1.700.4 2.800 1.500 3 3.200h-3c-.2-.6-.7-.9-1.500-.9-.9 0-1.500.3-1.500.9 0 .7.7.9 2 1.200 2 .4 4.200 1 4.200 3.600 0 1.900-1.300 3.100-3.200 3.500V20h-3v-1.700c-2-.4-3.200-1.600-3.300-3.500h3c.1.8.8 1.200 1.900 1.200 1 0 1.600-.3 1.600-.9 0-.8-.8-1-2.100-1.300-2-.4-4.100-1-4.100-3.500 0-1.800 1.200-3 3-3.500Z"/></symbol>
   <symbol id="i-crown" viewBox="0 0 24 24"><path d="M2 6.500 7 11l5-8 5 8 5-4.500L20.500 18h-17ZM3.500 19.500h17V22h-17Z"/></symbol>
   <symbol id="i-rule" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 1.500 23.500 22H.5Zm-1.500 6.700v6.600h3V8.200Zm0 8.300v2.800h3v-2.800Z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M4 2.500h6v19H4Zm10 0h6v19h-6Z"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M5.500 2.500 12 9l6.500-6.500 3 3L15 12l6.500 6.500-3 3L12 15l-6.500 6.500-3-3L9 12 2.500 5.500Z"/></symbol>
 </svg>
 
@@ -78,8 +79,9 @@
   <div class="row">
     <div><div class="purse"><div class="cash" id="cash">$0</div><b id="x2" hidden>×2<i><i id="x2Fill"></i></i></b></div><div class="hp"><svg><use href="#i-heart"/></svg><span><i id="hpFill"></i></span></div></div>
     <div class="tw"><b id="val">$0</b><span><svg><use href="#i-tower"/></svg><em id="flo">0/12</em></span></div>
+    <button id="halt" class="round" aria-label="Pausa"><svg><use href="#i-pause"/></svg></button>
+    <div id="pacts"></div>
   </div>
-  <div id="pacts"></div>
 </div>
 <button id="home" class="round" aria-label="Menú" hidden><svg><use href="#i-home"/></svg></button>
 <div id="banner" role="status"><b></b><span></span></div>
@@ -147,7 +149,12 @@
   <div><h2 id="dTitle">Elige un contrato</h2><p id="dSub"></p></div>
   <div id="dCards"></div>
 </div>
-<div id="pause" hidden><b>En pausa</b><span>Toca para seguir</span></div>
+<div id="pause" role="dialog" aria-modal="true" aria-labelledby="pT" hidden><div>
+  <div class="awning"></div>
+  <h2 id="pT">En pausa</h2>
+  <button id="resume" class="go">Seguir</button>
+  <button id="leave" class="alt">Salir<small id="pTake"></small></button>
+</div></div>
 <div id="wipe" hidden><img class="logo" src="img/logo.webp" width="384" height="384" alt=""></div>
 <div id="load"><img class="logo" src="img/logo.webp" width="384" height="384" alt=""><b>Tower Boss</b><span id="loadT">Levantando la ciudad…</span></div>
 <script>if (document.documentElement.lang === 'en') document.getElementById('loadT').textContent = 'Putting up the city…';</script>
