@@ -56,11 +56,14 @@ export const upCost = (k, lvl) => Math.round(UPGRADES[k].base * UPGRADES[k].grow
 export const MASTER = { max: 10, per: 0.06, growth: 1.65 };
 export const masterCost = (k, lvl) => Math.round((150 + FLOORS[k].base * 4 + (FLOORS[k].unlock || 0) * 0.02) * MASTER.growth ** lvl / 10) * 10;
 
+// Cada portador tiene algo que los otros no: perk es lo que se lee en su tarjeta y lo demás, lo que hace. En la Torre infinita no cuentan
 export const CARRIERS = {
-  bici: { name: 'Repartidor', cap: 12, cost: 0,     desc: 'Autónomo: no tiene a quién quejarse.' },
-  sumo: { name: 'Sumo',       cap: 20, cost: 15000,  desc: 'Desayuna dos veces. Se le nota.' },
-  exo:  { name: 'Exoesqueleto', cap: 30, cost: 90000, desc: 'Ni suda ni pide aumento.' },
+  bici: { name: 'Repartidor', cap: 12, cost: 0,     desc: 'Autónomo: no tiene a quién quejarse.', perk: 'Recoge un 50 % más de dinero', tips: 1.5 },
+  sumo: { name: 'Sumo',       cap: 20, cost: 15000,  desc: 'Desayuna dos veces. Se le nota.', perk: 'Los golpes mueven la torre la mitad', guard: 0.5 },
+  exo:  { name: 'Exoesqueleto', cap: 30, cost: 90000, desc: 'Ni suda ni pide aumento.', perk: 'Corre un 15 % más y el peso no le frena', speed: 1.15, light: true, firm: 1.4, guard: 1.4 },   // firm: a más velocidad, más bandazo; esto lo compensa. guard lo deshace en los golpes, que son cosa del Sumo
 };
+// Latigazo: base más lo que suma cada piso según su nivel y su negocio. Mientras cargas, y hasta 'secs' segundos después, la torre aguanta 'hold' más; durante el latigazo no se rompe
+export const WHIP = { base: 34, floor: 15, boss: 1.25, stun: 1.2, hold: 0.8, secs: 1.2, cd: 1.6 };
 
 // Torre infinita: sin tope de pisos, sin jefe y sin mejoras. Todos juegan con lo mismo, para que los metros se puedan comparar.
 export const INF = {
@@ -135,4 +138,4 @@ export const news = z => NEWS[z] || 'Todo junto y sin descanso';
 // Cómo crece todo con el nivel (z desde 0). La vida sube más deprisa que las mejoras: hay que invertir para avanzar.
 export const LAST = 7.6;   // tope para los niveles 9 y 10: traen dos jefes y son la puerta de la ciudad, no un muro
 export const zoneScale = z => ({ hp: 1 + 0.3 * z + 0.017 * z * z, cash: 1 + 0.2 * z, dmg: 1 + 0.11 * z, kick: 1 + 0.04 * z, price: 1 + 0.22 * z });
-for (const list of [FLOORS, UPGRADES, CARRIERS]) for (const o of Object.values(list)) for (const k of ['name', 'short', 'desc']) if (o[k]) o[k] = t(o[k]);
+for (const list of [FLOORS, UPGRADES, CARRIERS]) for (const o of Object.values(list)) for (const k of ['name', 'short', 'desc', 'perk']) if (o[k]) o[k] = t(o[k]);

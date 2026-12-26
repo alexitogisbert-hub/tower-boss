@@ -16,6 +16,10 @@ window.__bot = (g, skill = 0.7) => {
     // mano humana: el pulgar no salta, gira con suavidad proporcional a la habilidad y a la altura
     const calm = 1 / (0.045 + skill * 0.012 * g.n * (urgent ? 0.6 : 1)); const k = 1 - Math.exp(-calm * dt); st.x += (vx * m - st.x) * k; st.z += (vz * m - st.z) * k; const M = h(st.x, st.z);
     g.input = { x: M ? st.x / M : 0, z: M ? st.z / M : 0, m: Math.min(1, M) };
+    // latigazo (opcional): con gente alrededor o el jefe a tiro, gira en redondo hasta cargar y suelta
+    if (!g.botWhip) return; const near2 = g.enemies.reduce((a, e) => a + (!e.dead && !e.hid && h(e.x - g.x, e.z - g.z) < 3.2 + g.n * 0.5 ? e.boss ? 4 : 1 : 0), 0); st.w = (st.w || 0) - dt; if (st.off > 0) { st.off -= dt; g.input = { x: 0, z: 0, m: 0 }; return; }
+    if (!st.go && st.w <= 0 && g.n >= 3 && g.whipCd <= 0 && near2 >= 4 && !loose.length && !g.k.noWhip) { st.go = 2.2; st.a = Math.atan2(g.vz, g.vx); }
+    if (st.go) { st.go = Math.max(0, st.go - dt); st.a += dt * (4.4 + skill); g.input = { x: Math.cos(st.a), z: Math.sin(st.a), m: 1 }; if (g.charged) { st.go = 0; st.off = 0.3; st.w = 3.5; } else if (!st.go) st.w = 3; }
   };
   function sub(a, b) { return [a[0] - b[0], a[1] - b[1]]; }
 };
@@ -24,7 +28,7 @@ window.__run = (zone, skill, lvl = {}, opt = {}) => {
   const { save } = __dev, keep = JSON.stringify(save.d); save.d.lvl = lvl; save.d.mast = opt.mast || {}; save.d.carrier = opt.car || 'bici'; save.d.biz = opt.biz || []; const r = __play(zone, skill, opt); save.d = JSON.parse(keep); return r;
 };
 window.__play = (zone, skill, opt = {}) => {
-  const { game: g, ui } = __dev; __dev.pause(true); let res = null; const ur = ui.results, ud = ui.deals; ui.results = r => res = r; ui.deals = () => {};
+  const { game: g, ui } = __dev; __dev.pause(true); g.botWhip = !!opt.whip; let res = null; const ur = ui.results, ud = ui.deals; ui.results = r => res = r; ui.deals = () => {};
   const lg = []; let f2 = 0; if (opt.land) { const c = __dev.save.d.city = { z: [], paid: 0, built: true }; for (let i = 0; i < opt.land; i++) c.z.push({ t: 'cafe1', v: 9000, up: 0, p: 0, b: 0, at: Date.now() }); __dev.save.d.zone = 10; if (window.__land !== opt.land) { window.__land = opt.land; __dev.app.zone(0); } __dev.app.fight(); } else g.start(zone); const bot = __bot(g, skill); let t = 0, next = 30, tb = 0; while (!res && t < 420) { if (g.raid?.open) { if (opt.deal && g.raid.r === 1) g.raid.open = [opt.deal]; g.deal(g.raid.open[0]); } bot(1 / 60);   // entre rondas firma el primero que salga, o de primeras el que se pida
     g.update(1 / 60); t += 1 / 60; if (!f2 && g.n >= 2) { f2 = 1; lg.push('2 pisos a ' + g.t.toFixed(0) + 's'); } if (!tb && g.bosses.length) tb = g.t; if (g.t > next && g.state === 'play') { lg.push(`${next}s n${g.n} $${Math.round(g.value)} hp${Math.round(g.hp)}`); next += 30; } }
   ui.results = ur; ui.deals = ud; return { deals: g.raid?.deals, round: g.raid?.r, win: !!res?.win, val: Math.round(res?.value ?? g.value), t: Math.round(g.t), boss: tb ? Math.round(g.t - tb) : 0, max: g.stats.max, lost: g.stats.lost, falls: g.stats.falls, saved: g.stats.saved, kills: g.stats.kills, how: g.stats.how, whips: g.stats.whips, lg: lg.join(' | ') };

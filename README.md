@@ -19,6 +19,7 @@ Juego web 3D para móvil: `index.html`, `css/`, `js/`, `fonts/`, `music/`, `img/
 - Combos de dos negocios seguidos: una línea por combo en `js/combos.js` y su efecto en `updateFloors` (`js/game.js`) · derrape: `DRIFT` en `js/config.js` y `updateDrift` en `js/game.js` · sorpresas de mitad de partida (lluvia, furgón, apagón): `EVENTS` en `js/config.js` y `js/events.js` · prueba de todo: `node tools/extras.mjs`
 - Siguiente objetivo: `next()` en `js/ui.js` · código para llevarse la partida (`TB1.…`): `code`, `read` y `clean` en `js/save.js`; si se añade un campo al guardado hay que añadirlo también en `clean` · prueba de los dos: `node tools/codigo.mjs`
 - Fluidez del mapa: versión ligera de las manzanas (`far`) en `js/blocks.js`, escalón de calidad propio (`FINE`) y sombra bajo demanda (`still`) en `js/main.js` · prueba: `node tools/mapa.mjs`
+- Portadores: `CARRIERS` en `js/config.js` (`perk` es lo que se lee en la tarjeta; `tips`, `guard`, `speed`, `light` y `firm`, lo que hace; no cuentan en la Torre infinita) · latigazo: `WHIP` en `js/config.js` y `updateWhip` en `js/game.js` · prueba: `node tools/rules.mjs` y `node tools/whip.mjs`
 - Física de la torre: `js/tower.js` · banco de pruebas: `node tools/physics.mjs`
 - Prueba de recorrido con toques: `node tools/e2e.mjs <carpeta de capturas>`
 - Diseño en 8 tamaños de móvil: `node tools/mobile.mjs` · zoom en vertical: `WIDE` en `js/main.js`

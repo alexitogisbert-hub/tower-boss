@@ -32,6 +32,8 @@ export class TowerSim {
     this.tension = 0;       // 0..1+, el piso más comprometido
     this.acc = 0;
     this.grace = 0;         // margen extra temporal
+    this.hold = 0;          // cuánto más allá del límite aguanta sin soltarse: al cargar el latigazo y justo después
+    this.guard = 1;         // parte de cada golpe que llega a la torre
   }
   get n() { return this.f.length; }
   omega() {
@@ -52,17 +54,19 @@ export class TowerSim {
   // Golpe a la altura 'at' (0 = base, 1 = punta): empuja ese piso y todos los de encima,
   // así que la junta que sufre es justo la del piso golpeado.
   kick(dx, dz, power, at = 0.7) {
-    const j = Math.min(this.f.length - 1, Math.floor(at * this.f.length)); power /= Math.sqrt(this.firm);
+    const j = Math.min(this.f.length - 1, Math.floor(at * this.f.length)); power *= this.guard / Math.sqrt(this.firm);
     for (let i = Math.max(0, j); i < this.f.length; i++) {
       this.f[i].vx += dx * power; this.f[i].vz += dz * power;
     }
   }
-  startWhip(angle, dir) { this.whip = { t: 0, dur: 1.05, sweep: 0.62, a: angle, dir, safe: this.tension < 0.62 }; }
+  // Por dónde va el barrido: algo más de una vuelta entera
+  whipA(w = this.whip) { return w.a + w.dir * Math.min(1, w.t / w.sweep) * Math.PI * 2.4; }
+  startWhip(angle, dir) { this.whip = { t: 0, dur: 1.05, sweep: 0.62, a: angle, dir }; }
 
   // Devuelve el índice desde el que se rompe la torre, o -1.
   step(dt, bx, bz, bvx, bvz) {
     this.acc = Math.min(this.acc + dt, 0.1);
-    this.grace = Math.max(0, this.grace - dt * 0.9);
+    this.grace = Math.max(0, this.grace - dt * 0.9); this.hold = Math.max(0, this.hold - dt * 1.2);
     let broke = -1;
     const steps = Math.floor(this.acc / SUB);
     this.acc -= steps * SUB;
@@ -74,18 +78,17 @@ export class TowerSim {
     return broke;
   }
   sub(px, pz, pvx, pvz) {
-    const w = this.omega(), w2 = w * w, c = 2 * PHYS.zeta * w, cb = 2 * PHYS.zetaBase * w * (this.whip ? (this.whip.t < this.whip.sweep ? 0.35 : 1.5) : this.calm ? 2.4 : 1), bvx = pvx, bvz = pvz, L0 = this.limit(), n = this.f.length;
+    const w = this.omega(), w2 = w * w, c = 2 * PHYS.zeta * w, cb = 2 * PHYS.zetaBase * w * (this.whip ? (this.whip.t < this.whip.sweep ? 0.35 : 1.5 + this.f.length * 0.12) : this.calm ? 2.4 : 1), bvx = pvx, bvz = pvz, L0 = this.limit(), n = this.f.length;
     const wh = this.whip;
     let env = 0, ca = 0, sa = 0;
     if (wh) {
       wh.t += SUB;
-      // Barrido (sweep) y después recuperación. Si la torre llegó equilibrada al frenazo se endereza
-      // sola; si ya iba al límite, el propio latigazo la parte.
+      // Barrido (sweep) y después recuperación: la torre se endereza sola, llegara como llegara al frenazo.
       const k = Math.min(1, wh.t / wh.sweep);
       env = k < 1 ? Math.sin(Math.PI * k) ** 0.8 : 0;
-      const a = wh.a + wh.dir * k * Math.PI * 2.4;
+      const a = this.whipA(wh);
       ca = Math.cos(a); sa = Math.sin(a);
-      if (wh.t >= wh.dur && (!wh.safe || this.tension < 0.8 || wh.t > 2)) { this.whip = null; this.grace = 0.45; }
+      if (wh.t >= wh.dur && (this.tension < 0.6 || wh.t > 2)) { this.whip = null; this.grace = 0.45; this.hold = 0.8; }
     }
     let worst = 0, broke = -1;
     for (let i = 0; i < n; i++) {
@@ -95,15 +98,15 @@ export class TowerSim {
       const tx = ca * r, tz = sa * r;
       let dx = f.x - px, dz = f.z - pz;
       const d0 = Math.hypot(dx, dz) / L;
-      const k = w2 * (1 - PHYS.soft * Math.min(1, d0 * d0)) * (wh ? (wh.t > wh.sweep && wh.safe ? 3.2 : 1.6) : 1);
+      const k = w2 * (1 - PHYS.soft * Math.min(1, d0 * d0)) * (wh ? (wh.t > wh.sweep ? 3.2 + n * 0.14 : 1.6) : 1);
       f.vx += (-k * (dx - tx) - c * (f.vx - pvx) - cb * (f.vx - bvx)) * SUB;
       f.vz += (-k * (dz - tz) - c * (f.vz - pvz) - cb * (f.vz - bvz)) * SUB;
       if (this.wind) { const q = (0.35 + 0.65 * (i + 1) / n) * SUB; f.vx += this.wind.x * q; f.vz += this.wind.z * q; }
       f.x += f.vx * SUB; f.z += f.vz * SUB;
       dx = f.x - px; dz = f.z - pz;
       f.t = Math.hypot(dx, dz) / L;
-      // Durante el barrido la torre va guiada y no se rompe: el riesgo está antes, en el giro, y justo después.
-      if (!wh && f.t > 1 && broke < 0) broke = i;
+      // Durante el latigazo la torre va guiada y no se rompe: el riesgo es seguir girando después de cargar.
+      if (!wh && f.t > 1 + this.hold && broke < 0) broke = i;
       if (f.t > worst) worst = f.t;
       px = f.x; pz = f.z; pvx = f.vx; pvz = f.vz;
     }
