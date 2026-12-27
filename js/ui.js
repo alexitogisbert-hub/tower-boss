@@ -167,6 +167,9 @@ export class UI {
   tip(a, b) { const t = performance.now(); if (t - this.sh < 1250 || t - this.bn < 1700) return false; this.put(a, b, 'tip'); return true; }
   put(a, b, cls) { this.bn = performance.now(); const e = $('banner'); e.firstElementChild.textContent = a; e.lastElementChild.textContent = b || ''; e.lastElementChild.style.display = b ? '' : 'none'; again(e, cls); }
   hush() { clearTimeout(this.bt); $('banner').className = ''; }
+  // Ruleta de sorpresas: un nombre tras otro en la ventanilla, cada vez más despacio
+  roll(s, cls = '') { clearTimeout(this.bt); this.bn = performance.now(); const e = $('banner'), b = e.firstElementChild; e.className = 'roll ' + cls; b.textContent = s; e.lastElementChild.style.display = 'none'; anim(b, [{ transform: 'translateY(-7px)', opacity: 0.5 }, { transform: 'none', opacity: 1 }], 90); }
+  unroll() { if ($('banner').classList.contains('roll')) this.hush(); }
   shout(s, cls) { if (PHONE.matches) $('banner').className = ''; this.sh = performance.now(); const e = $('shout'); e.textContent = s; again(e, cls); }
   /* ---- Contratos entre rondas ---- */
   deals(g, list) {

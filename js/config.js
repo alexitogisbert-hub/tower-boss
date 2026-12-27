@@ -126,7 +126,9 @@ export const MIX = [
 export const DRIFT = { at: 0.65, gap: 0.4, secs: 1.8, last: 5, mul: 2, rest: 2 };
 // Combos, derrape y sorpresas dan ventaja: desde el nivel 2 los enemigos aguantan este tanto más, para que ganar cueste parecido a antes
 export const TOUGH = 1.15;
-// Sorpresas de mitad de partida. secs: lo que duran · pay: lo que reparten, en cafés al precio del momento
+// Sorpresas: salen de una ruleta que gira 'spin' segundos. n: cuántas por partida · oro y mala: probabilidad de súper buena y de mala. Como mucho una mala por partida, y ninguna en el nivel 1
+export const LUCK = { n: [1, 2, 2, 3], oro: 0.18, mala: 0.28, spin: 1.3 };
+// secs: lo que duran · pay: lo que reparten, en cafés al precio del momento · luck: 'oro' súper buena, 'mala', y sin nada, buena
 export const EVENTS = {
   rain: { name: '¡Llueven billetes!', sub: 'Corre a por ellos',            secs: 7,  pay: 4, n: 64 },
   van:  { name: '¡Furgón blindado!',  sub: 'Reviéntalo antes de que escape', secs: 14, pay: 8 },
@@ -135,6 +137,12 @@ export const EVENTS = {
   gift: { name: '¡Piso gratis!',      sub: 'Cógelo antes de que lo rompan', secs: 14, last: 9 },   // last: segundos que aguanta en el suelo
   herd: { name: '¡Estampida!',        sub: 'Dales un latigazo',            secs: 13, pay: 8, rows: 6, n: 4, spd: 5.6 },
   star: { name: '¡Imparable!',        sub: 'Atropella a todo el mundo',    secs: 8, speed: 1.25 },
+  jack: { name: '¡Premio gordo!',     sub: 'Coge todo lo que puedas',      secs: 8, pay: 36, n: 130, luck: 'oro' },
+  boost: { name: '¡Subidón!',         sub: 'Toda la torre al nivel máximo', secs: 6, luck: 'oro' },
+  free: { name: '¡Barra libre!',      sub: 'Construir es gratis',          secs: 12, off: 0, luck: 'oro' },
+  tax:  { name: '¡Hacienda!',         sub: 'Gasta ya: se lleva la mitad',  secs: 7, take: 0.5, luck: 'mala' },
+  quake: { name: '¡Terremoto!',       sub: 'No corras o se cae la torre',  secs: 7, wait: 1.2, each: 0.5, kick: [1, 1.6], luck: 'mala' },   // kick: sacudida quieto y lo que suma cada m/s. Quieto no tira ni 18 pisos; a tope, casi seguro desde 8
+  strike: { name: '¡Huelga!',         sub: 'Nadie trabaja: usa el latigazo', secs: 8, luck: 'mala' },
 };
 export const WIND_AT = 4, SAFES_AT = 6, ELITE_AT = 7, TWIN_AT = 8;   // nivel (desde 0) en que entra cada peligro
 export const NEWS = ['Don Fajardo quiere su parte', 'Llega la inspección', 'Maletines con muelles', 'Bombas con patas', 'Se levanta viento', 'Carteristas sueltos', 'Caen cajas fuertes', 'Matones bañados en oro', 'Dos jefes a la vez'];

@@ -44,6 +44,10 @@ h1, h2, .go, .alt, .cash, .cap b, .gain b, #banner b, #shout, #tabs button, .zon
 #banner span { display: inline-block; margin-top: 8px; padding: 4px 14px; border-radius: 8px; background: var(--tinta); color: #fff; font-size: 16px; }
 #banner.boss b { color: #ff6a5e; } #banner.event b { color: #7dff9a; } #banner.tip b { font-size: clamp(22px, 6.400vw, 32px); color: var(--sol); } #banner.win b, #banner.level b { color: var(--sol); } #banner.win { top: 73%; } #banner.win b { font-size: clamp(24px, 7.400vw, 40px); }
 #banner.on { animation: ban 1.7s both; } #banner.boss.on, #banner.win.on { animation-duration: 2.4s; }
+#banner.roll { opacity: 1; } #banner.roll b, #banner.roll.oro b, #banner.roll.mala b { display: inline-block; min-width: min(216px, 100%); padding: 9px 14px 7px; border-radius: 12px; background: var(--tinta); box-shadow: inset 0 0 0 3px var(--sol); font-size: clamp(15px, 4.6vw, 22px); -webkit-text-stroke-width: 0; color: #7dff9a; }
+#banner.oro b, #banner.roll.oro b { color: var(--sol); } #banner.mala b, #banner.roll.mala b { color: #ff6a5e; } #banner.event.oro span { background: var(--sol); color: var(--tinta); } #banner.event.mala span { background: #c9302c; }
+#banner.event.oro.on { animation: ban 2.6s both; } #banner.event.mala.on { animation: ban 2.4s both; } #banner.event.oro.on b { animation: gordo .5s .2s 3; } #banner.event.mala.on b { animation: tiembla .4s .15s 2; }
+@keyframes gordo { 50% { transform: scale(1.12) rotate(-2deg); } } @keyframes tiembla { 20%, 60% { transform: translateX(-7px) rotate(-1.5deg); } 40%, 80% { transform: translateX(7px) rotate(1.5deg); } }
 @keyframes ban { 0% { opacity: 0; transform: translateY(-26px) scale(.7); } 12% { opacity: 1; transform: scale(1.08); } 18% { transform: none; } 84% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px); } }
 #shout { position: fixed; left: 0; right: 0; top: 31%; text-align: center; pointer-events: none; opacity: 0; font: 400 clamp(30px, 10vw, 58px)/1 Bungee, "Arial Black", sans-serif; color: var(--sol); -webkit-text-stroke: 11px var(--tinta); paint-order: stroke fill; padding: 0 8px; }
 #shout.bad { color: #ff5a48; } #shout.wind { color: #bff6ff; } #shout.end { font-size: clamp(34px, 11.500vw, 72px); } #shout.end.on { animation-duration: 3.2s; } #shout.win { top: 17%; font-size: clamp(38px, 13.500vw, 84px); } #shout.on { animation: sh 1.25s both; }
@@ -214,4 +218,4 @@ dl { margin: 12px 0 0; } dl div { display: flex; justify-content: space-between;
 }
 /* En pantallas pequeñas la tarjeta del portador se queda con lo que importa: su ventaja */
 @media (max-width: 374px), (max-height: 620px) { #cards.car .card p span { display: none; } }
-@media (prefers-reduced-motion: reduce) { #opts, #pause > div, #hint svg, #lat, #lat g, #lat.dr:not(.ya) g + g, #stick, #play::after, #again::after, #tabs .dot::after, #end .panel, .bag { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #banner.event.on b { animation: none !important; } #opts, #pause > div, #hint svg, #lat, #lat g, #lat.dr:not(.ya) g + g, #stick, #play::after, #again::after, #tabs .dot::after, #end .panel, .bag { animation: none; } }

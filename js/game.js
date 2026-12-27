@@ -84,7 +84,7 @@ export class Game {
   get n() { return this.sim.f.length; }
   get load() { return this.n + this.incoming.length + this.loose.length; }   // los caídos también ocupan sitio: se pueden rescatar
   get value() { let v = this.cash; for (const f of this.sim.f) v += f.value; for (const f of this.incoming) v += f.value; return v; }
-  price(k, up) { const g = (this.inf ? infPrice : priceMul)(this.n + this.incoming.length) * this.zs.price * this.k.price * (this.extra.sale ? EVENTS.sale.off : 1); const p = FLOORS[k].base * g * (up ? 0.85 : 1); return p < 100 ? Math.round(p) : Math.round(p / 5) * 5; }
+  price(k, up, full) { const g = (this.inf ? infPrice : priceMul)(this.n + this.incoming.length) * this.zs.price * this.k.price * (full ? 1 : this.extra.off); const p = FLOORS[k].base * g * (up ? 0.85 : 1); return p < 100 ? Math.round(p) : Math.round(p / 5) * 5; }
 
   /* ---------- Torre ---------- */
   makeFloor(k, lvl, value) { const m = mesh(floorGeo(k, lvl)), rf = this.roof(m, k); rf.visible = false; this.floors3.add(m); return { rf, rk: 0, k, lvl, value, m, cd: rnd(0.4, 1.4), inc: rnd(), sq: 0, sqD: 0 }; }
@@ -114,7 +114,7 @@ export class Game {
       this._lx = f.x; this._lz = f.z;
       D.set(dx, h, dz).normalize(); Q.setFromUnitVectors(UP, D); Q2.setFromAxisAngle(UP, turn -= this.twist); f.m.quaternion.copy(Q).multiply(Q2); f.m.position.set(px, py, pz);
       if (f.sqD > 0) f.sqD -= dt; else if (f.sq > 0) f.sq = Math.max(0, f.sq - dt); const q = f.sqD > 0 ? 0 : Math.sin(f.sq / 0.26 * PI) * 0.2; f.m.scale.set(1 + q * 0.6, 1 - q, 1 + q * 0.6);
-      const u = f.m.material.userData.u; u.uFlash.value = Math.max(0, u.uFlash.value - dt * 5); const w = this.sim.calm ? 0 : clamp((f.t - 0.6) / 0.4, 0, 1), sh = Math.min(1, Math.max(this.hot, this.extra.star ? this.extra.left : 0)), gold = sh > 0 && w < 0.25; u.uTint.value.set(gold ? '#ffc21a' : '#ff2a1a'); u.uTintK.value = gold ? sh * (0.5 + 0.2 * Math.sin(this.clock * 9 - f.ty)) : w * (0.6 + 0.4 * Math.sin(this.clock * 26));
+      const u = f.m.material.userData.u; u.uFlash.value = Math.max(0, u.uFlash.value - dt * 5); const w = this.sim.calm ? 0 : clamp((f.t - 0.6) / 0.4, 0, 1), sh = Math.min(1, Math.max(this.hot, this.extra.star ? this.extra.left : 0)), gold = sh > 0 && w < 0.25, off = this.extra.strike && w < 0.25; u.uTint.value.set(off ? '#5d6270' : gold ? '#ffc21a' : '#ff2a1a'); u.uTintK.value = off ? 0.72 : gold ? sh * (0.5 + 0.2 * Math.sin(this.clock * 9 - f.ty)) : w * (0.6 + 0.4 * Math.sin(this.clock * 26));
       px += dx; py += h; pz += dz; f.tx = px; f.ty = py; f.tz = pz; f.cy = py - h / 2;
     }
   }
@@ -173,7 +173,7 @@ export class Game {
 
   /* ---------- Plataformas ---------- */
   padLabel(p) {
-    const price = p.msg || money(p.cost), ok = this.cash >= p.cost;
+    const price = p.msg || (p.cost ? money(p.cost) : tr('GRATIS')), ok = this.cash >= p.cost;
     if (!p.tex) { p.tex = canvasTex(320, 150, () => {}); p.spr = new T.Sprite(new T.SpriteMaterial({ map: p.tex, depthTest: false, transparent: true })); p.spr.renderOrder = 20; p.spr.scale.set(3.3, 1.55, 1); p.g.add(p.spr); }
     const { x, c } = p.tex.userData; x.clearRect(0, 0, c.width, c.height); x.textAlign = 'center'; x.lineJoin = 'round';
     const txt = (s, y, size, col, lw) => { x.font = `${size}px Bungee, "Arial Black", Impact, sans-serif`; const w = x.measureText(s).width; if (w > 296) x.font = `${size * 296 / w}px Bungee, "Arial Black", Impact, sans-serif`; x.strokeStyle = '#2a1a1f'; x.lineWidth = lw; x.strokeText(s, 160, y); x.fillStyle = col; x.fillText(s, 160, y); };
@@ -198,12 +198,12 @@ export class Game {
     let r = rnd(tot); for (const [k, w] of opt) if ((r -= w) <= 0) { this.addPad(k, false, ...s); return; }
   }
   updatePads(dt) {
-    if (this.state === 'play') { this.padT -= dt; if (this.pads.length < 4 && this.padT <= 0) { this.newPad(); this.padT = this.extra.sale ? 0.3 : 1.6; } }
+    if (this.state === 'play') { this.padT -= dt; if (this.pads.length < 4 && this.padT <= 0) { this.newPad(); this.padT = this.extra.off < 1 ? 0.3 : 1.6; } }
     for (const p of this.pads) {
       p.t += dt; const d = hyp(p.x - this.x, p.z - this.z), u = p.ring.material.uniforms, pop = Math.min(1, p.t * 3.2), sc = pop < 1 ? pop * (2 - pop) * 1.08 : 1; p.g.scale.setScalar(sc);
       if (p.msg && (p.msgT -= dt) <= 0) { p.msg = null; this.padLabel(p); }
       p.cost = this.price(p.k, p.up); const ok = this.cash >= p.cost; if (ok !== p.ok || p.cost !== p.shown || (!p.up && this.match(p.k) !== p.duo)) this.padLabel(p);
-      u.k.value = clamp(this.cash / p.cost, 0, 1); u.f.value = ok ? 0.55 + 0.35 * Math.sin(this.clock * 7) : 0.12; p.beam.material.uniforms.a.value = ok ? 0.75 : 0.22; p.m.rotation.y += dt * (ok ? 2.4 : 0.8); p.m.position.y = 0.55 + Math.sin(this.clock * 3 + p.x) * 0.1; { const q = this.labelK || 1; p.spr.scale.set(3.3 * q, 1.55 * q, 1); p.spr.position.y = 2.3 + 0.75 * q + (ok ? Math.sin(this.clock * 7) * 0.08 : 0); }
+      u.k.value = p.cost ? clamp(this.cash / p.cost, 0, 1) : 1; u.f.value = ok ? 0.55 + 0.35 * Math.sin(this.clock * 7) : 0.12; p.beam.material.uniforms.a.value = ok ? 0.75 : 0.22; p.m.rotation.y += dt * (ok ? 2.4 : 0.8); p.m.position.y = 0.55 + Math.sin(this.clock * 3 + p.x) * 0.1; { const q = this.labelK || 1; p.spr.scale.set(3.3 * q, 1.55 * q, 1); p.spr.position.y = 2.3 + 0.75 * q + (ok ? Math.sin(this.clock * 7) * 0.08 : 0); }
       if (d < 1.65 && this.state === 'play') {
         if (ok) this.buy(p); else if (!p.arm) { p.arm = true; audio.play('deny'); p.msg = tr('FALTAN {}', money(Math.ceil(p.cost - this.cash))); p.msgT = 1.3; this.padLabel(p); }
       } else if (d > 2.4) p.arm = false;
@@ -215,11 +215,12 @@ export class Game {
     this.pads = this.pads.filter(p => { if (p.dead) this.removePad(p); return !p.dead; });
   }
   buy(p) {
-    this.cash -= p.cost; p.dead = true; this.fx.ring(p.x, p.z, 3.4, p.up ? '#4dff7a' : FLOORS[p.k].color, 0.5); this.fx.sparks(p.x, 0.4, p.z, 14, '#fff3a6', 7); buzz(18);
-    if (p.up) { const f = this.sim.f.filter(f => f.k === p.k && f.lvl < MAX_LVL).sort((a, b) => b.lvl - a.lvl)[0]; if (!f) return; f.lvl++; f.value += p.cost; setGeo(f.m, floorGeo(f.k, f.lvl)); f.m.material.userData.u.uFlash.value = 1; f.sq = 0.26; audio.play('buy', 2); const t = this.tip(); this.fx.num.add(tr('{} NIVEL {}', shortName(f.k), f.lvl), t[0], t[1] + 0.9, t[2], { c: '#7dff8a', s: 0.85, life: 1.3, up: 0.6 }); }
-    else { this.dropFloor(p.k, 1, p.cost); audio.play('buy'); }
+    const v = p.cost || this.price(p.k, p.up, true); this.cash -= p.cost; p.dead = true; this.fx.ring(p.x, p.z, 3.4, p.up ? '#4dff7a' : FLOORS[p.k].color, 0.5); this.fx.sparks(p.x, 0.4, p.z, 14, '#fff3a6', 7); buzz(18);
+    if (p.up) { const f = this.sim.f.filter(f => f.k === p.k && f.lvl < MAX_LVL).sort((a, b) => b.lvl - a.lvl)[0]; if (!f) return; this.lift(f, v); audio.play('buy', 2); const t = this.tip(); this.fx.num.add(tr('{} NIVEL {}', shortName(f.k), f.lvl), t[0], t[1] + 0.9, t[2], { c: '#7dff8a', s: 0.85, life: 1.3, up: 0.6 }); }
+    else { this.dropFloor(p.k, 1, v); audio.play('buy'); }
     this.padT = Math.min(this.padT, 0.9);
   }
+  lift(f, v) { f.lvl++; f.value += v; setGeo(f.m, floorGeo(f.k, f.lvl)); f.m.material.userData.u.uFlash.value = 1; f.sq = 0.26; }
 
   /* ---------- Enemigos ---------- */
   spawn(k, x, z) {
@@ -370,7 +371,7 @@ export class Game {
   aoe(x, z, r, dmg, o = {}) { for (const e of this.enemies) { if (e.dead) continue; const dx = e.x - x, dz = e.z - z, d = hyp(dx, dz); if (d < r + e.r) this.damage(e, dmg, { dx: dx / (d || 1), dz: dz / (d || 1), k: 7, crit: true, ...o }); } }
   updateFloors(dt) {
     const f = this.sim.f; tie(f, (o, low, c) => this.joined(o, low, c)); let gym = 0, cas = 0, bankAbove = 0; for (const o of f) { if (o.k === 'gym') gym += GYM_SPEED * (0.6 + 0.4 * o.lvl); if (o.k === 'casino') cas += CASINO_CRIT * (0.6 + 0.4 * o.lvl); } this.crit = Math.min(0.75, BASE_CRIT + cas);
-    const rate = (1 + gym) * this.k.rate, live = this.state === 'play';
+    const rate = (1 + gym) * this.k.rate, live = this.state === 'play' && !this.extra.strike;
     for (let i = f.length - 1; i >= 0; i--) {
       const o = f[i], c = FLOORS[o.k]; o.mult = 1 + bankAbove; if (o.k === 'bank') bankAbove += BANK_MULT * (0.6 + 0.4 * o.lvl);
       if (!live) continue;
