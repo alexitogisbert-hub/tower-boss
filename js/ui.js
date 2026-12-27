@@ -1,5 +1,5 @@
 // Interfaz DOM: marcador, menú, mejoras y resultado.
-import { FLOORS, UPGRADES, MASTER, CARRIERS, DRIFT, BOSS_AT, DEATH_KEEP, INF, upCost, masterCost, news } from './config.js';
+import { FLOORS, EVENTS, UPGRADES, MASTER, CARRIERS, DRIFT, BOSS_AT, DEATH_KEEP, INF, upCost, masterCost, news } from './config.js';
 import { BOSSES, placeName, placeLight } from './places.js';
 import { money } from './game.js';
 import { audio } from './audio.js';
@@ -65,7 +65,7 @@ export class UI {
   quit(g) { const d = this.save.d, v = this.take(g); d.capital += v; d.earned += v; d.runs++; if (g.inf && g.metres > (d.inf || 0)) d.inf = g.metres; this.save.write(); return g.land; }
   sound() { const d = this.save.d; audio.set(!d.mute, !d.quiet); $('swMus').setAttribute('aria-checked', !d.quiet); $('swSfx').setAttribute('aria-checked', !d.mute); }
   // menu · game · end · map: tu ciudad desde arriba · city: paseando por ella
-  screen(s) { this.at = s; $('deal').hidden = true; const calm = s === 'city' || s === 'map'; clearTimeout(this.bt); if (s !== 'game' && !calm) for (const i of ['banner', 'shout']) $(i).className = ''; $('vig').style.opacity = 0; this.vig = 0; $('menu').hidden = s !== 'menu'; $('hud').hidden = s !== 'game' && !calm; $('hud').classList.toggle('calm', calm); $('home').hidden = !calm; $('home').firstElementChild.firstElementChild.setAttribute('href', s === 'city' ? '#i-map' : '#i-home'); $('city').hidden = s !== 'map'; $('end').hidden = s !== 'end'; if (s !== 'game') { $('stick').hidden = true; $('hint').hidden = true; } }
+  screen(s) { this.at = s; $('deal').hidden = true; const calm = s === 'city' || s === 'map'; clearTimeout(this.bt); if (s !== 'game' && !calm) for (const i of ['banner', 'shout']) $(i).className = ''; this.unluck(); if (this.luckK) { this.luckK = null; $('luckBar').hidden = true; $('track').hidden = false; } $('vig').style.opacity = 0; this.vig = 0; $('menu').hidden = s !== 'menu'; $('hud').hidden = s !== 'game' && !calm; $('hud').classList.toggle('calm', calm); $('home').hidden = !calm; $('home').firstElementChild.firstElementChild.setAttribute('href', s === 'city' ? '#i-map' : '#i-home'); $('city').hidden = s !== 'map'; $('end').hidden = s !== 'end'; if (s !== 'game') { $('stick').hidden = true; $('hint').hidden = true; } }
   pickZone(k) { const d = this.save.d, z = d.sel + k; if (z < 0 || z > d.zone) return; d.sel = z; this.save.write(); audio.play('tap'); this.menu(); this.app.zone(z); anim($('zName').parentNode, [{ transform: `translateX(${k * 34}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: SPRING }); }
 
   // Persiana de la tienda: baja, cambia la escena por detrás y vuelve a subir
@@ -145,7 +145,7 @@ export class UI {
     if (this.set('flo', g.inf ? g.n : `${g.n}/${g.cap}`)) { if (g.n > (this.shownN || 0)) pop($('flo').parentNode, 1.28); this.shownN = g.n; } this.width('hpFill', g.hp / g.maxHp); this.width('trackFill', Math.min(1, g.t / BOSS_AT)); const low = g.hp < g.maxHp * 0.35; if (low !== this.low) { this.low = low; document.querySelector('.hp').classList.toggle('low', low); }
     const vig = Math.max(g.hurtF * 0.8, low && g.state === 'play' ? 0.35 + 0.2 * Math.sin(g.clock * 6) : 0); if (Math.abs(vig - (this.vig || 0)) > 0.02) { this.vig = vig; $('vig').style.opacity = vig.toFixed(2); }
     if (this.hintOn && (g.t > 9 || g.n > 0)) { this.hintOn = false; $('hint').hidden = true; } else if (this.hintOn && hypot(g) > 2 && !this.h2) { this.h2 = true; $('hintT').textContent = t('Golpea y pisa el círculo para construir'); $('hint').classList.add('top'); }
-    this.guide(g);
+    if (!g.inf) this.luck(g.extra); this.guide(g);
   }
   // En la ciudad solo se ve tu capital, que sube y baja a la vista
   cityHud(g) { const d = this.save.d; const c = d.capital; this.cityC = this.cityC === undefined || Math.abs(c - this.cityC) < 2 ? c : this.cityC + (c - this.cityC) * 0.22; const v = Math.round(this.cityC); if (this.set('cash', money(v)) && v > this.shownCash) { const e = $('cash'); e.classList.add('up'); clearTimeout(this.ct); this.ct = setTimeout(() => e.classList.remove('up'), 90); } this.shownCash = v; }
@@ -167,9 +167,20 @@ export class UI {
   tip(a, b) { const t = performance.now(); if (t - this.sh < 1250 || t - this.bn < 1700) return false; this.put(a, b, 'tip'); return true; }
   put(a, b, cls) { this.bn = performance.now(); const e = $('banner'); e.firstElementChild.textContent = a; e.lastElementChild.textContent = b || ''; e.lastElementChild.style.display = b ? '' : 'none'; again(e, cls); }
   hush() { clearTimeout(this.bt); $('banner').className = ''; }
-  // Ruleta de sorpresas: un nombre tras otro en la ventanilla, cada vez más despacio
-  roll(s, cls = '') { clearTimeout(this.bt); this.bn = performance.now(); const e = $('banner'), b = e.firstElementChild; e.className = 'roll ' + cls; b.textContent = s; e.lastElementChild.style.display = 'none'; anim(b, [{ transform: 'translateY(-7px)', opacity: 0.5 }, { transform: 'none', opacity: 1 }], 90); }
-  unroll() { if ($('banner').classList.contains('roll')) this.hush(); }
+  /* ---- Sorpresas ---- */
+  // Ruleta: L son los tres nombres que se ven, de arriba abajo. stop: ya se ha parado en el de en medio
+  reel(L, stop) {
+    const e = $('luck'), p = e.children[1]; if (!e.classList.contains('gira')) { clearTimeout(this.lt); this.hush(); e.hidden = false; e.className = 'gira'; $('halo').className = 'gira'; } e.classList.toggle('para', !!stop); this.bn = performance.now();
+    L.forEach((k, i) => { const b = p.children[i]; b.textContent = t(EVENTS[k].name); b.className = EVENTS[k].luck || ''; anim(b, [{ transform: 'translateY(-40px)' }, { transform: 'none' }], 90); });
+  }
+  // Ha tocado: el nombre cae en enorme y la pantalla se enciende de su color
+  hit(k) { const e = $('luck'), v = EVENTS[k], c = v.luck || ''; clearTimeout(this.lt); this.hush(); this.bn = performance.now(); e.children[1].children[1].textContent = t(v.name); e.children[1].children[1].className = c; e.children[2].textContent = t(v.sub); e.hidden = false; again(e, 'cae ' + c); this.lt = setTimeout(() => { e.hidden = true; }, 2100); }
+  unluck() { clearTimeout(this.lt); $('luck').hidden = true; $('luck').className = $('halo').className = ''; }
+  // Mientras dura: cerco de color y, en el sitio de la barra del jefe, su nombre y lo que le queda
+  luck(x) {
+    const k = x.now, v = EVENTS[k]; if (k !== this.luckK) { this.luckK = k; $('luckBar').hidden = !k; $('track').hidden = !!k || !$('bossBar').hidden; if (k) { $('luckBar').className = 'track boss ' + (v.luck || ''); $('luckN').textContent = t(v.name); again($('halo'), v.luck); } else if (!x.spin) $('halo').className = ''; }
+    if (k) { this.width('luckFill', Math.max(0, x.left / v.secs)); $('luckBar').classList.toggle('poco', x.left < 3); }
+  }
   shout(s, cls) { if (PHONE.matches) $('banner').className = ''; this.sh = performance.now(); const e = $('shout'); e.textContent = s; again(e, cls); }
   /* ---- Contratos entre rondas ---- */
   deals(g, list) {

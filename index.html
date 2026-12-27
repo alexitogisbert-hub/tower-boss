@@ -70,11 +70,13 @@
 
 <canvas id="view" aria-label="Escena del juego"></canvas>
 <div id="touch"></div>
+<div id="halo"></div>
 <div id="vig"></div>
 
 <div id="hud" hidden>
   <div class="track" id="track"><i id="trackFill"></i><span style="left:16.67%"></span><span style="left:33.33%"></span><span style="left:50%"></span><span style="left:66.67%"></span><span style="left:83.33%"></span><svg><use href="#i-skull"/></svg></div>
   <div class="track boss goal" id="goal" hidden><i id="goalFill"></i><b id="goalT"></b></div>
+  <div class="track boss" id="luckBar" hidden><i id="luckFill"></i><b id="luckN" role="status"></b></div>
   <div class="track boss" id="bossBar" hidden><i id="bossFill"></i><b id="bossName"></b></div>
   <div class="row">
     <div><div class="purse"><div class="cash" id="cash">$0</div><b id="x2" hidden>×2<i><i id="x2Fill"></i></i></b></div><div class="hp"><svg><use href="#i-heart"/></svg><span><i id="hpFill"></i></span></div></div>
@@ -84,6 +86,7 @@
   </div>
 </div>
 <button id="home" class="round" aria-label="Menú" hidden><svg><use href="#i-home"/></svg></button>
+<div id="luck" aria-hidden="true" hidden><em>¡Sorpresa!</em><p><b></b><b></b><b></b></p><span></span></div>
 <div id="banner" role="status"><b></b><span></span></div>
 <div id="shout" aria-hidden="true"></div>
 <div id="hint" hidden><svg viewBox="0 0 120 60"><path d="M20 30h80M32 18 20 30l12 12M88 18l12 12-12 12" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="hintT">Arrastra el dedo para correr</span></div>

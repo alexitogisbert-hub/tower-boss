@@ -126,8 +126,8 @@ export const MIX = [
 export const DRIFT = { at: 0.65, gap: 0.4, secs: 1.8, last: 5, mul: 2, rest: 2 };
 // Combos, derrape y sorpresas dan ventaja: desde el nivel 2 los enemigos aguantan este tanto más, para que ganar cueste parecido a antes
 export const TOUGH = 1.15;
-// Sorpresas: salen de una ruleta que gira 'spin' segundos. n: cuántas por partida · oro y mala: probabilidad de súper buena y de mala. Como mucho una mala por partida, y ninguna en el nivel 1
-export const LUCK = { n: [1, 2, 2, 3], oro: 0.18, mala: 0.28, spin: 1.3 };
+// Sorpresas: salen de una ruleta que gira 'spin' segundos y se queda 'stop' enseñando lo que ha tocado, con el juego a 'slow' de su velocidad. n: cuántas por partida · oro y mala: probabilidad de súper buena y de mala. Como mucho una mala por partida, y ninguna en el nivel 1
+export const LUCK = { n: [1, 2, 2, 3], oro: 0.18, mala: 0.28, spin: 1.5, stop: 0.4, slow: 0.2 };
 // secs: lo que duran · pay: lo que reparten, en cafés al precio del momento · luck: 'oro' súper buena, 'mala', y sin nada, buena
 export const EVENTS = {
   rain: { name: '¡Llueven billetes!', sub: 'Corre a por ellos',            secs: 7,  pay: 4, n: 64 },

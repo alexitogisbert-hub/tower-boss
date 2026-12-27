@@ -9,7 +9,7 @@ import { rnd, pick, damp } from './gfx.js';
 import { R } from './world.js';
 import { audio } from './audio.js';
 import { t, num } from './text.js';
-import { money } from './game.js';
+import { money, buzz } from './game.js';
 
 let last = '';   // para no repetir la última, ni siquiera de una partida a otra
 const KS = Object.keys(EVENTS), room = g => g.load < g.cap || g.sim.f.some(f => f.lvl < MAX_LVL);   // queda algo por construir
@@ -41,8 +41,8 @@ export class Surprise {
   get over() { const out = e => e.dead || e.gone; return this.van ? out(this.van) : this.gift ? this.gift.done || this.gift.fly !== undefined : this.now === 'herd' && this.rows >= EVENTS.herd.rows && this.herd.every(out) || (this.now === 'boost' && !this.rise.length); }
 
   update(dt) {
-    const g = this.g, live = g.state === 'play' && !(g.raid?.rest > 0); if (live && !this.now && !this.spin && g.t >= this.plan[0] && !g.bosses.length) { this.plan.shift(); this.spin = LUCK.spin; this.acc = 0; }
-    if (this.spin) this.roll(live && !g.bosses.length, dt);
+    const g = this.g, live = g.state === 'play' && !(g.raid?.rest > 0); if (live && !this.now && !this.spin && g.t >= this.plan[0] && !g.bosses.length) { this.plan.shift(); this.spin = LUCK.spin; this.acc = 0; this.next = null; this.reel = [KS[0], KS[1]]; g.slow(LUCK.slow, LUCK.spin + 0.6); audio.play('gira'); buzz(30); }
+    if (this.spin) this.roll(live && !g.bosses.length, dt / g.ts);   // la ruleta va en tiempo real aunque el juego vaya lento
     if (this.now && (!live || (this.left -= dt) <= 0 || this.over)) this.end(live);
     this.act(dt);
     const w = EVENTS[this.now]; if (this.now === 'rain' || this.now === 'jack') for (this.acc += dt * w.n / w.secs; this.acc > 1; this.acc--) { const near = Math.random() < 0.6, a = rnd(Math.PI * 2), d = Math.sqrt(Math.random()) * (near ? 8 : R - 2); let x = Math.cos(a) * d + (near ? g.x : 0), z = Math.sin(a) * d + (near ? g.z : 0); const r = Math.hypot(x, z); if (r > R - 1) { x *= (R - 1) / r; z *= (R - 1) / r; } g.picks.push({ kind: this.now === 'jack' && Math.random() < 0.2 ? 'box' : 'bill', soft: rnd(6), v: this.each, x, y: rnd(12, 17), z, vx: 0, vz: 0, vy: 0, t: -3, ry: rnd(6), fly: 0 }); }
@@ -62,8 +62,9 @@ export class Surprise {
   }
   // La ruleta: nombres al azar cada vez más despacio. Lo que toca se decide al pararse, con la torre que tengas en ese momento
   roll(ok, dt) {
-    const g = this.g; if (!ok) { this.spin = 0; g.ui.unroll(); return; } if ((this.spin -= dt) <= 0) { this.spin = 0; this.start(); return; }
-    if ((this.acc -= dt) > 0) return; const q = 1 - this.spin / LUCK.spin, L = KS.filter(k => k !== this.k); this.acc = 0.05 + 0.17 * q * q; this.k = pick(L); g.ui.roll(t(EVENTS[this.k].name), EVENTS[this.k].luck); audio.play('tick', q);
+    const g = this.g; if (!ok) { this.spin = 0; g.ui.unluck(); return; } if ((this.spin -= dt) <= 0) { this.spin = 0; this.start(this.next || undefined); return; }
+    const stop = this.spin <= LUCK.stop; if (stop ? this.next : (this.acc -= dt) > 0) return; const q = Math.min(1, 1 - (this.spin - LUCK.stop) / (LUCK.spin - LUCK.stop)); this.acc = 0.05 + 0.15 * q * q;
+    if (stop) this.next = this.draw(); const k = pick(KS.filter(k => !this.reel.includes(k) && k !== this.next)); this.reel = [k, ...(stop ? [this.next, this.reel.find(k => k !== this.next)] : this.reel)].slice(0, 3); g.ui.reel(this.reel, stop); audio.play('tick', q); buzz(stop ? 25 : 8);
   }
   draw() {
     const g = this.g, r = Math.random(), luck = r < LUCK.oro ? 'oro' : r < LUCK.oro + LUCK.mala && g.zone && !this.seen.some(k => EVENTS[k].luck === 'mala') ? 'mala' : undefined;
@@ -71,9 +72,10 @@ export class Surprise {
   }
   start(k = this.draw()) {
     const g = this.g; this.k = this.now = last = k; this.seen.push(k);
-    const e = EVENTS[this.k], sum = (e.pay || 0) * g.price('cafe'); this.left = e.secs; this.acc = 0; this.each = sum / e.n; g.ui.banner(t(e.name), t(e.sub), 'event ' + (e.luck || '')); audio.play({ oro: 'jack', mala: 'flop' }[e.luck] || 'event');
-    if (e.luck === 'oro') { g.slow(0.35, 0.35); g.fx.ring(g.x, g.z, 9, '#ffd21f', 0.7); g.fx.ring(g.x, g.z, 5, '#ffffff', 0.5); for (let i = 0; i < 3; i++) g.fx.firework(g.x + (i - 1) * 3.4, 6 + (i % 2) * 1.6, g.z - 2, ['#ffd21f', '#ff5ad0', '#7dff8a'][i]); }
-    if (e.luck === 'mala') { g.shake = Math.max(g.shake, 0.3); g.hurtF = 1; }
+    const e = EVENTS[this.k], sum = (e.pay || 0) * g.price('cafe'); this.left = e.secs; this.acc = 0; this.each = sum / e.n; g.ui.hit(k); audio.play('golpe'); audio.play({ oro: 'jack', mala: 'flop' }[e.luck] || 'event'); buzz({ oro: [60, 40, 60, 40, 180], mala: [260] }[e.luck] || [40, 30, 70]);
+    const c = { oro: '#ffd21f', mala: '#ff3b30' }[e.luck] || '#37e06f'; for (const r of [5, 9, 14]) g.fx.ring(g.x, g.z, r, c, 0.35 + r * 0.04); g.fx.sparks(g.x, 1, g.z, 24, c, 12, 0.2); g.shake = Math.max(g.shake, 0.4);
+    if (e.luck === 'oro') for (let i = 0; i < 3; i++) g.fx.firework(g.x + (i - 1) * 3.4, 6 + (i % 2) * 1.6, g.z - 2, ['#ffd21f', '#ff5ad0', '#7dff8a'][i]);
+    if (e.luck === 'mala') { g.hurtF = 1; g.fx.smoke(g.x, 0.4, g.z, 12, '#4a3a44', 6, 0.9); }
     if (e.off !== undefined) g.padT = 0; this.sec = e.secs + 1; this.up = 0; this.rise = k === 'boost' ? g.sim.f.filter(f => f.lvl < MAX_LVL) : []; if (k === 'boost') this.acc = -0.4; if (k === 'quake') this.acc = -e.wait;
     if (this.k === 'van') { const a = Math.atan2(-g.z, -g.x) + rnd(-0.5, 0.5), b = a + Math.PI + rnd(-0.45, 0.45), v = this.van = g.spawn('van', Math.cos(a) * (R + 2), Math.sin(a) * (R + 2)); v.prize = sum; v.ex = Math.cos(b) * (R + 6); v.ez = Math.sin(b) * (R + 6); v.gold = false; v.spd = v.c.spd * g.k.foe; }
     // Un negocio de los caros que tengas cae del cielo y se queda en el suelo como uno de los tuyos: se coge igual

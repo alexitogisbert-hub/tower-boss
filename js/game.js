@@ -21,7 +21,7 @@ import { EN, t as tr } from './text.js';
 const PI = Math.PI, UP = new T.Vector3(0, 1, 0), O = new T.Object3D(), D = new T.Vector3(), Q = new T.Quaternion(), Q2 = new T.Quaternion();
 const hyp = Math.hypot, A = {};   // A: lo que decide cada bicho en un fotograma (wild.js)
 export const money = v => { v = Math.round(v); if (EN) return v < 1e5 ? '$' + v.toLocaleString('en-US') : v < 999500 ? '$' + Math.round(v / 1000) + 'K' : '$' + (v / 1e6).toFixed(2) + 'M'; return v < 10000 ? '$' + v : v < 1e5 ? '$' + String(v).replace(/(\d{3})$/, '.$1') : v < 999500 ? '$' + Math.round(v / 1000) + ' mil' : '$' + (v / 1e6).toFixed(2).replace('.', ',') + ' M'; };
-const buzz = p => { try { navigator.vibrate?.(p); } catch { /* no disponible */ } };
+export const buzz = p => { try { navigator.vibrate?.(p); } catch { /* no disponible */ } };
 
 export class Game {
   constructor({ scene, fx, world, ui, save }) {
