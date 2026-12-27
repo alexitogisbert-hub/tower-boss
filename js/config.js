@@ -131,6 +131,10 @@ export const EVENTS = {
   rain: { name: '¡Llueven billetes!', sub: 'Corre a por ellos',            secs: 7,  pay: 4, n: 64 },
   van:  { name: '¡Furgón blindado!',  sub: 'Reviéntalo antes de que escape', secs: 14, pay: 8 },
   dark: { name: '¡Apagón!',           sub: 'A oscuras sueltan el doble',   secs: 10 },
+  sale: { name: '¡Rebajas!',          sub: 'Construir cuesta la mitad',    secs: 12, off: 0.5 },
+  gift: { name: '¡Piso gratis!',      sub: 'Cógelo antes de que lo rompan', secs: 14, last: 9 },   // last: segundos que aguanta en el suelo
+  herd: { name: '¡Estampida!',        sub: 'Dales un latigazo',            secs: 13, pay: 8, rows: 6, n: 4, spd: 5.6 },
+  star: { name: '¡Imparable!',        sub: 'Atropella a todo el mundo',    secs: 8, speed: 1.25 },
 };
 export const WIND_AT = 4, SAFES_AT = 6, ELITE_AT = 7, TWIN_AT = 8;   // nivel (desde 0) en que entra cada peligro
 export const NEWS = ['Don Fajardo quiere su parte', 'Llega la inspección', 'Maletines con muelles', 'Bombas con patas', 'Se levanta viento', 'Carteristas sueltos', 'Caen cajas fuertes', 'Matones bañados en oro', 'Dos jefes a la vez'];

@@ -1,6 +1,6 @@
 // Lógica de la partida. No sabe nada del DOM: avisa a la interfaz con this.ui.*
 import * as T from '../lib/three.module.min.js';
-import { LAST, PLAYER, DRIFT, TOUGH, BOSS_AT, WAVE_LEN, ROUND_LEN, DEATH_KEEP, LOOSE_TIME, MAX_LVL, priceMul, LVL_INC, LVL_DMG, FLOORS, shortName, GYM_SPEED, BANK_MULT, CASINO_CRIT, BASE_CRIT, UPGRADES, MASTER, CARRIERS, WHIP, ENEMIES, BOSS, MIX, ELITE_AT, TWIN_AT, news, zoneScale, INF, infPrice } from './config.js';
+import { LAST, PLAYER, DRIFT, EVENTS, TOUGH, BOSS_AT, WAVE_LEN, ROUND_LEN, DEATH_KEEP, LOOSE_TIME, MAX_LVL, priceMul, LVL_INC, LVL_DMG, FLOORS, shortName, GYM_SPEED, BANK_MULT, CASINO_CRIT, BASE_CRIT, UPGRADES, MASTER, CARRIERS, WHIP, ENEMIES, BOSS, MIX, ELITE_AT, TWIN_AT, news, zoneScale, INF, infPrice } from './config.js';
 import { TowerSim, drive, PHYS, FLOOR_H as H } from './tower.js';
 import { instanced, mesh, setGeo, canvasTex, rnd, pick, clamp, lerp, damp, angDamp } from './gfx.js';
 import { floorGeo, roofGeo, ENEMY_GEO, ITEM_GEO, CARRIER } from './models.js';
@@ -84,11 +84,11 @@ export class Game {
   get n() { return this.sim.f.length; }
   get load() { return this.n + this.incoming.length + this.loose.length; }   // los caídos también ocupan sitio: se pueden rescatar
   get value() { let v = this.cash; for (const f of this.sim.f) v += f.value; for (const f of this.incoming) v += f.value; return v; }
-  price(k, up) { const g = (this.inf ? infPrice : priceMul)(this.n + this.incoming.length) * this.zs.price * this.k.price; const p = FLOORS[k].base * g * (up ? 0.85 : 1); return p < 100 ? Math.round(p) : Math.round(p / 5) * 5; }
+  price(k, up) { const g = (this.inf ? infPrice : priceMul)(this.n + this.incoming.length) * this.zs.price * this.k.price * (this.extra.sale ? EVENTS.sale.off : 1); const p = FLOORS[k].base * g * (up ? 0.85 : 1); return p < 100 ? Math.round(p) : Math.round(p / 5) * 5; }
 
   /* ---------- Torre ---------- */
   makeFloor(k, lvl, value) { const m = mesh(floorGeo(k, lvl)), rf = this.roof(m, k); rf.visible = false; this.floors3.add(m); return { rf, rk: 0, k, lvl, value, m, cd: rnd(0.4, 1.4), inc: rnd(), sq: 0, sqD: 0 }; }
-  pushFloor(f) { f.low = f.tie = null; this.sim.push(f, this.x, this.z, this.vx, this.vz); if (this.n > this.stats.max) { this.stats.max = this.n; if (this.inf) this.climb(); } this.sim.f.forEach((o, i) => { o.sq = 0.26; o.sqD = (this.n - 1 - i) * 0.022; }); }
+  pushFloor(f) { f.low = f.tie = null; f.gift = 0; this.sim.push(f, this.x, this.z, this.vx, this.vz); if (this.n > this.stats.max) { this.stats.max = this.n; if (this.inf) this.climb(); } this.sim.f.forEach((o, i) => { o.sq = 0.26; o.sqD = (this.n - 1 - i) * 0.022; }); }
   tip() { const l = this.sim.f.findLast(f => f.tx !== undefined); return l ? [l.tx, l.ty, l.tz] : [this.x, this.car.top, this.z]; }
   // Dos negocios que se entienden, uno encima del otro. La primera vez de cada partida se explica en una frase; después basta con el nombre
   joined(f, low, c) {
@@ -114,7 +114,7 @@ export class Game {
       this._lx = f.x; this._lz = f.z;
       D.set(dx, h, dz).normalize(); Q.setFromUnitVectors(UP, D); Q2.setFromAxisAngle(UP, turn -= this.twist); f.m.quaternion.copy(Q).multiply(Q2); f.m.position.set(px, py, pz);
       if (f.sqD > 0) f.sqD -= dt; else if (f.sq > 0) f.sq = Math.max(0, f.sq - dt); const q = f.sqD > 0 ? 0 : Math.sin(f.sq / 0.26 * PI) * 0.2; f.m.scale.set(1 + q * 0.6, 1 - q, 1 + q * 0.6);
-      const u = f.m.material.userData.u; u.uFlash.value = Math.max(0, u.uFlash.value - dt * 5); const w = this.sim.calm ? 0 : clamp((f.t - 0.6) / 0.4, 0, 1), gold = this.hot > 0 && w < 0.25; u.uTint.value.set(gold ? '#ffc21a' : '#ff2a1a'); u.uTintK.value = gold ? Math.min(1, this.hot) * (0.5 + 0.2 * Math.sin(this.clock * 9 - f.ty)) : w * (0.6 + 0.4 * Math.sin(this.clock * 26));
+      const u = f.m.material.userData.u; u.uFlash.value = Math.max(0, u.uFlash.value - dt * 5); const w = this.sim.calm ? 0 : clamp((f.t - 0.6) / 0.4, 0, 1), sh = Math.min(1, Math.max(this.hot, this.extra.star ? this.extra.left : 0)), gold = sh > 0 && w < 0.25; u.uTint.value.set(gold ? '#ffc21a' : '#ff2a1a'); u.uTintK.value = gold ? sh * (0.5 + 0.2 * Math.sin(this.clock * 9 - f.ty)) : w * (0.6 + 0.4 * Math.sin(this.clock * 26));
       px += dx; py += h; pz += dz; f.tx = px; f.ty = py; f.tz = pz; f.cy = py - h / 2;
     }
   }
@@ -198,7 +198,7 @@ export class Game {
     let r = rnd(tot); for (const [k, w] of opt) if ((r -= w) <= 0) { this.addPad(k, false, ...s); return; }
   }
   updatePads(dt) {
-    if (this.state === 'play') { this.padT -= dt; if (this.pads.length < 4 && this.padT <= 0) { this.newPad(); this.padT = 1.6; } }
+    if (this.state === 'play') { this.padT -= dt; if (this.pads.length < 4 && this.padT <= 0) { this.newPad(); this.padT = this.extra.sale ? 0.3 : 1.6; } }
     for (const p of this.pads) {
       p.t += dt; const d = hyp(p.x - this.x, p.z - this.z), u = p.ring.material.uniforms, pop = Math.min(1, p.t * 3.2), sc = pop < 1 ? pop * (2 - pop) * 1.08 : 1; p.g.scale.setScalar(sc);
       if (p.msg && (p.msgT -= dt) <= 0) { p.msg = null; this.padLabel(p); }
@@ -249,6 +249,7 @@ export class Game {
     e.dead = true; plain(e); this.stats.kills++; const n = hyp(o.dx || 0, o.dz || 0) || 1, k = Math.max(7, o.k || 7); e.vx = (o.dx || rnd(-1, 1)) / n * k * rnd(0.8, 1.2); e.vz = (o.dz || rnd(-1, 1)) / n * k * rnd(0.8, 1.2); e.vy = rnd(7, 11); e.sp = rnd(8, 16) * pick([-1, 1]); e.tt = 0;
     if (e.mk) e.mk.t = e.mk.life; audio.play('kill'); this.fx.sparks(e.x, 1, e.z, e.gold ? 14 : 5, '#fff3a6', 7); let val = e.c.cash * (e.boss ? 1 + 0.4 * this.zone : this.zs.cash) * (1 + Math.max(0, this.wave) * 0.06) * this.k.cash;
     if (e.boss) return this.bossDown(e, val); if (this.extra.dark) val *= 2;
+    if (e.run) return e.prize && this.drop(e.x, e.z, 'bill', 2, e.prize);
     if (e.prize) { this.drop(e.x, e.z, 'box', 4, e.prize * 0.4); this.drop(e.x, e.z, 'bill', 16, e.prize * 0.6); this.fx.boom(e.x, 0.6, e.z, 3.6, '#ffd21f'); this.shake = Math.max(this.shake, 0.45); this.stop = 0.07; audio.play('boom'); audio.play('buy', 2); buzz([40, 30, 80]); return this.ui.shout(tr('¡BOTÍN!'), 'good'); }
     if (e.gold) val *= 4; if (e.loot) { val += e.loot * 1.25; this.fx.num.add(tr('¡RECUPERADO!'), e.x, 2, e.z, { c: '#7dff8a', s: 0.75 }); }
     if (e.c.big) { this.drop(e.x, e.z, 'box', 2, val * 0.7); this.drop(e.x, e.z, 'bill', 5, val * 0.3); this.shake = Math.max(this.shake, 0.25); this.fx.boom(e.x, 0.3, e.z, 2, '#ffffff'); this.stop = 0.05; }
@@ -265,7 +266,7 @@ export class Game {
     const dx = this.x - x, dz = this.z - z; if (foe && hyp(dx, dz) < 3.1) this.hurt(foe.dmg, dx, dz, foe.kick, 0.4, true);
   }
   hurt(dmg, dx, dz, kick, at, big) {
-    if (this.state !== 'play' || (this.inv > 0 && !big)) return; const d = hyp(dx, dz) || 1; this.hp -= dmg * this.zs.dmg; this.inv = 0.4; this.lastHurt = this.clock; this.hurtF = 1; this.sim.kick(dx / d, dz / d, kick * this.zs.kick, at); audio.play('hurt'); this.fx.burst(this.x, 1.4, this.z, big ? 10 : 4, ['#ff3b30', '#ffffff'], 5, 0.16); this.shake = Math.max(this.shake, big ? 0.5 : 0.16); buzz(big ? 70 : 25); this.ui.hurt(big);
+    if (this.state !== 'play' || (this.inv > 0 && !big) || this.extra.star) return; const d = hyp(dx, dz) || 1; this.hp -= dmg * this.zs.dmg; this.inv = 0.4; this.lastHurt = this.clock; this.hurtF = 1; this.sim.kick(dx / d, dz / d, kick * this.zs.kick, at); audio.play('hurt'); this.fx.burst(this.x, 1.4, this.z, big ? 10 : 4, ['#ff3b30', '#ffffff'], 5, 0.16); this.shake = Math.max(this.shake, big ? 0.5 : 0.16); buzz(big ? 70 : 25); this.ui.hurt(big);
     if (big) { const q = Math.min(1, this.sim.guard); this.vx += dx / d * 9 * q; this.vz += dz / d * 9 * q; this.stun = 0.22 * q; if (q < 1 && this.n > 1) { this.fx.num.add(tr('¡NI SE MUEVE!'), this.x, this.car.top + 0.4, this.z, { c: '#ffffff', s: 0.85, life: 0.9 }); this.fx.ring(this.x, this.z, 2.6, '#ffffff', 0.35); } this.stop = 0.06; if (this.k.slip && this.n > 1 && this.hp > 0) this.collapse(this.n - 1); }
     if (this.hp <= 0) this.die();
   }
@@ -283,9 +284,11 @@ export class Game {
       // objetivo: el jugador, o un piso caído que tenga más cerca
       let tx = px, tz = pz, tl = null; const dp = hyp(px - e.x, pz - e.z); if (this.loose.length && !e.c.ranged && !e.c.bomb && !e.c.thief) { let bd = 9; for (const f of this.loose) if (f.down) { const d = hyp(f.x - e.x, f.z - e.z); if (d < bd && d < dp + 2) { bd = d; tl = f; } } if (tl) { tx = tl.x; tz = tl.z; } }
       let dx = tx - e.x, dz = tz - e.z; const d = hyp(dx, dz) || 1; dx /= d; dz /= d; const sp = e.spd * (e.slow > 0 ? 0.45 : 1); let mx = dx, mz = dz, mv = 1;
-      e.atk -= dt; const c = e.c, act = ACT[e.k]; A.look = c.ranged;
+      e.atk -= dt; const c = e.c, act = !e.run && ACT[e.k]; A.look = c.ranged;
       if (act) { A.dx = dx; A.dz = dz; A.d = d; A.dp = dp; A.mx = mx; A.mz = mz; A.mv = mv; if (act(this, e, dt, A)) continue; mx = A.mx; mz = A.mz; mv = A.mv; }
-      else if (c.van) { // cruza la plaza sin pararse y se lleva por delante a quien pille
+      else if (e.run) { // la manada: todo recto hasta salir por el otro lado
+        const ex = e.ex - e.x, ez = e.ez - e.z, l = hyp(ex, ez) || 1; mx = ex / l; mz = ez / l; e.tt += dt; if (Math.random() < dt * 4) this.fx.smoke(e.x, 0.2, e.z, 1, '#ffffff', 1, 0.45); if (e.tt > 1.5 && hyp(e.x, e.z) > R + 1.4) { e.dead = e.gone = true; continue; }
+      } else if (c.van) { // cruza la plaza sin pararse y se lleva por delante a quien pille
         const ex = e.ex - e.x, ez = e.ez - e.z, l = hyp(ex, ez) || 1; mx = ex / l; mz = ez / l; e.tt += dt; if (Math.random() < dt * 9) this.fx.smoke(e.x - mx, 0.25, e.z - mz, 1, '#ffffff', 1, 0.6); if (e.tt > 1.5 && hyp(e.x, e.z) > R + 1.4) { e.dead = e.gone = true; this.fx.smoke(e.x, 0.8, e.z, 8, '#ffffff', 3, 0.9); this.fx.num.add(tr('¡SE ESCAPA!'), e.x, 2.4, e.z, { c: '#ff5a48', s: 0.8, life: 1.3 }); continue; }
         if (dp < e.r + 0.8 && this.state === 'play' && !(this.clock < e.hit2)) { e.hit2 = this.clock + 1.2; this.hurt(c.dmg, px - e.x, pz - e.z, c.kick, 0.4, true); }
       } else if (c.ranged) {
@@ -304,10 +307,10 @@ export class Game {
       } else if (c.climb && dp < 1.6 && this.state === 'play' && this.n > 1 && this.enemies.filter(o => o.on).length < 4) { this.mount(e, rnd(4.5, 6), rnd(0.35, 1)); continue; }
       else if (c.hop) { e.tt -= dt; if (e.y <= 0 && e.tt <= 0) { e.vy = 7.5; e.tt = 0.95; } mv = e.y > 0 || e.vy > 0 ? 1.35 : 0; e.vy -= 20 * dt; e.y = Math.max(0, e.y + e.vy * dt); if (e.y <= 0 && e.vy < -4) { e.vy = 0; this.fx.ring(e.x, e.z, 1.2, '#ffffff', 0.25); } }
       else { mx += -dz * e.off * 0.35; mz += dx * e.off * 0.35; }
-      if (mv && !(tl && d < 0.9) && !(d < 0.75 && !e.loot)) { e.x += mx * sp * mv * dt; e.z += mz * sp * mv * dt; }
+      if (e.run || (mv && !(tl && d < 0.9) && !(d < 0.75 && !e.loot))) { e.x += mx * sp * mv * dt; e.z += mz * sp * mv * dt; }
       e.amp = mv ? 0.75 : 0.1; e.ph += sp * mv * dt * 3.6; if (e.st !== 2 && e.st !== 1 || !c.big || c.van) e.a = angDamp(e.a, Math.atan2(A.look ? dx : mx, A.look ? dz : mz), 10, dt);
       // contacto con el jugador
-      if (dp < e.r + 0.75 && this.state === 'play' && !c.bomb && !c.thief && !c.van && c.kick && !e.hid) { const charge = c.big && e.st === 2; if (charge || e.hit2 === undefined || this.clock > e.hit2) { e.hit2 = this.clock + 1.0; if (charge) { e.st = 0; e.atk = 3; e.stun = 0.7; } this.hurt(charge ? c.dmg : c.dmg * (c.big ? 0.6 : 1), px - e.x, pz - e.z, charge ? c.kick : c.kick * (c.big ? 0.5 : 1), charge ? 0.45 : rnd(0.5, 0.9), charge); } }
+      if (dp < e.r + 0.75 && this.state === 'play' && !c.bomb && !c.thief && !c.van && c.kick && !e.hid) { const charge = c.big && e.st === 2; if (charge || e.hit2 === undefined || this.clock > e.hit2) { e.hit2 = this.clock + (e.run ? 9 : 1); if (charge) { e.st = 0; e.atk = 3; e.stun = 0.7; } this.hurt(charge ? c.dmg : c.dmg * (c.big ? 0.6 : 1), px - e.x, pz - e.z, charge ? c.kick : c.kick * (c.big ? 0.5 : 1), charge ? 0.45 : rnd(0.5, 0.9), charge); } }
       this.bound(e);
     }
     // separación entre enemigos
@@ -315,7 +318,7 @@ export class Game {
     // aura de golpeo y embestida
     if (this.state === 'play') {
       const v = hyp(this.vx, this.vz), ram = v > this.maxV * 0.62;
-      for (const e of L) { if (e.dead || e.on || e.hid || e.hit > 0) continue; const dx = e.x - px, dz = e.z - pz, d = hyp(dx, dz); if (d > PLAYER.aura + e.r * 0.6) continue; e.hit = PLAYER.hitEvery; const f = ram && dx * this.vx + dz * this.vz > 0; this.damage(e, PLAYER.auraDmg * this.k.power * (f ? PLAYER.ramMul : 1), { dx: dx / d + (f ? this.vx / v : 0), dz: dz / d + (f ? this.vz / v : 0), k: f ? 11 : 6.5, crit: true }); this.fx.sparks(e.x - dx / d * 0.4, 1, e.z - dz / d * 0.4, 3, '#ffffff', 6); audio.play('hit', rnd(0.85, 1.2)); this.swipe = 1; }
+      for (const e of L) { if (e.dead || e.on || e.hid || e.hit > 0) continue; const dx = e.x - px, dz = e.z - pz, d = hyp(dx, dz); if (d > PLAYER.aura + e.r * 0.6) continue; e.hit = PLAYER.hitEvery; const f = ram && dx * this.vx + dz * this.vz > 0; this.damage(e, this.extra.star ? e.c.big ? PLAYER.auraDmg * this.k.power * 12 : 1e9 : PLAYER.auraDmg * this.k.power * (f ? PLAYER.ramMul : 1), { dx: dx / d + (f ? this.vx / v : 0), dz: dz / d + (f ? this.vz / v : 0), k: this.extra.star ? 19 : f ? 11 : 6.5, crit: !this.extra.star }); this.fx.sparks(e.x - dx / d * 0.4, 1, e.z - dz / d * 0.4, 3, '#ffffff', 6); audio.play('hit', rnd(0.85, 1.2)); this.swipe = 1; }
     }
     this.enemies = L.filter(e => !e.gone);
   }
@@ -433,7 +436,7 @@ export class Game {
     for (const f of this.loose) {
       f.age += dt; const p = f.m.position;
       if (f.fly !== undefined) { f.fly += dt * 3.6; const t = this.tip(), q = Math.min(1, f.fly); p.set(lerp(f.x, t[0], q), lerp(f.y, t[1], q) + Math.sin(q * PI) * 2.2, lerp(f.z, t[2], q)); f.m.scale.setScalar(1); if (q >= 1) { f.done = true; f.m.material.userData.u.uFlash.value = 1; this.pushFloor(f); audio.play('land'); } continue; }
-      f.vy -= 24 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; const w = f.ax.length(); if (w > 0.01) { Q.setFromAxisAngle(D.copy(f.ax).divideScalar(w), w * dt); f.m.quaternion.premultiply(Q); }
+      f.vy = f.gift && !f.down ? -5 : f.vy - 24 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; const w = f.ax.length(); if (w > 0.01) { Q.setFromAxisAngle(D.copy(f.ax).divideScalar(w), w * dt); f.m.quaternion.premultiply(Q); }
       const floor = 0.42; if (f.y < 0) { f.y = 0; if (!f.down) { f.down = true; } if (f.vy < -2) { audio.play('thud'); this.fx.smoke(f.x, 0.1, f.z, 3, '#ffffff', 2.5, 0.5); f.vy *= -0.48; f.vx *= 0.7; f.vz *= 0.7; f.ax.multiplyScalar(0.5); f.bn++; } else { f.vy = 0; f.vx *= Math.exp(-6 * dt); f.vz *= Math.exp(-6 * dt); f.ax.multiplyScalar(Math.exp(-10 * dt)); } }
       if (f.bn > 1) { D.set(0, 1, 0).applyQuaternion(f.m.quaternion); Q.setFromUnitVectors(D, UP).multiply(f.m.quaternion); f.m.quaternion.slerp(Q, 1 - Math.exp(-7 * dt)); }
       const r = hyp(f.x, f.z); if (r > R - 0.6) { f.x *= (R - 0.6) / r; f.z *= (R - 0.6) / r; f.vx *= -0.5; f.vz *= -0.5; } this.world.collide(f, 0.7);
@@ -442,10 +445,10 @@ export class Game {
       D.set(0, -0.475, 0).applyQuaternion(f.m.quaternion); p.set(f.x + D.x, f.y + 0.475 + D.y + Math.abs(D.x + D.z) * 0.25, f.z + D.z);
       if (!f.down) continue; f.left -= dt; const u = f.m.material.userData.u; u.uFlash.value = f.left < 2 && Math.sin(this.clock * (f.left < 1 ? 34 : 20)) > 0 ? 0.55 : 0;
       for (const e of this.enemies) if (!e.dead && !e.hid && e.y < 1 && hyp(e.x - f.x, e.z - f.z) < e.r + 0.95) { f.hpL -= dt * (e.c.big ? 3 : 0.55); u.uFlash.value = Math.max(u.uFlash.value, 0.4); }
-      const tm = this.timers[ti++]; if (tm) { tm.visible = true; tm.position.set(f.x, 0.08, f.z); tm.scale.setScalar(1.5); const uu = tm.material.uniforms; uu.k.value = f.left / this.k.loose; uu.c.value.set(f.left < 2 ? '#ff3b30' : '#ffffff'); uu.w.value = 0.14; }
+      const tm = this.timers[ti++]; if (tm) { tm.visible = true; tm.position.set(f.x, 0.08, f.z); tm.scale.setScalar(1.5); const uu = tm.material.uniforms; uu.k.value = f.left / (f.gift || this.k.loose); uu.c.value.set(f.left < 2 ? '#ff3b30' : f.gift ? '#ffd21f' : '#ffffff'); uu.w.value = 0.14; }
       if (this.state === 'dead') { if (f.left < 3.4) f.left = Math.min(f.left, 9); continue; }
-      if (hyp(f.x - this.x, f.z - this.z) < 1.95 && f.age > 0.45 && f.y < 1.6) { f.fly = 0; f.y = p.y; u.uFlash.value = 0; this.stats.saved++; this.fx.ring(f.x, f.z, 2.4, '#7dff8a', 0.35); this.fx.num.add(tr('¡SALVADO!'), f.x, 1.8, f.z, { c: '#7dff8a', s: 0.75 }); audio.play('charge'); buzz(15); }
-      else if (f.left <= 0 || f.hpL <= 0) { f.done = true; this.floors3.remove(f.m); this.stats.lost++; this.fx.burst(f.x, 0.6, f.z, 22, [FLOORS[f.k].color, '#ffffff', '#4a4152'], 7, 0.34); this.fx.smoke(f.x, 0.4, f.z, 5, '#ffffff', 4, 0.9); this.fx.num.add('-$' + Math.round(f.value), f.x, 1.6, f.z, { c: '#ff5a48', s: 1.05, life: 1.3 }); audio.play('crash'); this.shake = Math.max(this.shake, 0.2); }
+      if (hyp(f.x - this.x, f.z - this.z) < 1.95 && f.age > 0.45 && f.y < 1.6) { f.fly = 0; f.y = p.y; u.uFlash.value = 0; if (!f.gift) this.stats.saved++; this.fx.ring(f.x, f.z, 2.4, '#7dff8a', 0.35); this.fx.num.add(tr(f.gift ? '¡PARA TI!' : '¡SALVADO!'), f.x, 1.8, f.z, { c: '#7dff8a', s: 0.75 }); audio.play('charge'); buzz(15); }
+      else if (f.left <= 0 || f.hpL <= 0) { f.done = true; this.floors3.remove(f.m); if (!f.gift) this.stats.lost++; this.fx.burst(f.x, 0.6, f.z, 22, [FLOORS[f.k].color, '#ffffff', '#4a4152'], 7, 0.34); this.fx.smoke(f.x, 0.4, f.z, 5, '#ffffff', 4, 0.9); if (!f.gift) this.fx.num.add('-$' + Math.round(f.value), f.x, 1.6, f.z, { c: '#ff5a48', s: 1.05, life: 1.3 }); audio.play('crash'); this.shake = Math.max(this.shake, 0.2); }
     }
     for (; ti < this.timers.length; ti++) this.timers[ti].visible = false;
     this.loose = this.loose.filter(f => !f.done);
@@ -499,16 +502,16 @@ export class Game {
     if (play && this.wait && this.input.m > 0) this.wait = false; const hold = play && this.wait;   // la primera vez nada se mueve hasta que tocas
     const rest = play && this.raid?.rest > 0; if (rest) this.breathe(rdt); else if (play && !hold) { this.t += dt; if (this.clock - this.lastHurt > PLAYER.regenDelay) this.hp = Math.min(this.maxHp, this.hp + PLAYER.regen * dt); this.direct(dt); }
     // movimiento
-    this.maxV = PLAYER.speed * this.k.speed * (calm ? this.world.pace : (this.perk.light ? 1 : 1 - PLAYER.weight * this.n) * (this.bog > 0 ? 0.55 : 1)); this.stun -= dt; const I = this.input, k = move && this.stun <= 0 ? I.m : 0, b = this; drive(b, I.x * k * this.maxV, I.z * k * this.maxV, this.n, dt, this.shoes || PLAYER);
+    this.maxV = PLAYER.speed * this.k.speed * (calm ? this.world.pace : (this.perk.light ? 1 : 1 - PLAYER.weight * this.n) * (this.bog > 0 ? 0.55 : 1) * (this.extra.star ? EVENTS.star.speed : 1)); this.stun -= dt; const I = this.input, k = move && this.stun <= 0 ? I.m : 0, b = this; drive(b, I.x * k * this.maxV, I.z * k * this.maxV, this.n, dt, this.shoes || PLAYER);
     this.x += this.vx * dt; this.z += this.vz * dt; const v = hyp(this.vx, this.vz), hit = this.world.collide(this, 0.6); if (hit) { const q = this.vx * hit[0] + this.vz * hit[1]; if (q < 0) { this.vx -= hit[0] * q; this.vz -= hit[1] * q; } }
     if (calm && this.stroll.map) this.vx = this.vz = 0; else if (calm) { const h = this.world.hold(this); if (h) { const q = this.vx * h[0] + this.vz * h[1]; if (q > 0) { this.vx -= h[0] * q; this.vz -= h[1] * q; } } } else { const rr = hyp(this.x, this.z), lim = R + 0.4; if (rr > lim) { const nx = this.x / rr, nz = this.z / rr; this.x = nx * lim; this.z = nz * lim; const q = this.vx * nx + this.vz * nz; if (q > 0) { this.vx -= nx * q; this.vz -= nz * q; } } }
-    if (play) for (const r of this.world.rocks) { r.cd -= dt; if (r.cd <= 0 && v > 2.6 && hyp(r.x - this.x, r.z - this.z) < r.r + 0.42) this.trip(r, v); }
+    if (play && !this.extra.star) for (const r of this.world.rocks) { r.cd -= dt; if (r.cd <= 0 && v > 2.6 && hyp(r.x - this.x, r.z - this.z) < r.r + 0.42) this.trip(r, v); }
     if (v > 0.5) this.face = angDamp(this.face, Math.atan2(this.vx, this.vz), 13, dt);
     if (this.perk.light && play && v > this.maxV * 0.75 && Math.random() < dt * 40) { const s = pick([-0.32, 0.32]), c = Math.cos(this.face), q = Math.sin(this.face), x = this.x + s * c - 0.65 * q, z = this.z - s * q - 0.65 * c; this.fx.glow.add({ x, y: 2.1, z, vx: -q * 4 + rnd(-0.6, 0.6), vy: rnd(0, 1), vz: -c * 4 + rnd(-0.6, 0.6), c: pick(['#ff7a1f', '#ffc43a']), s: rnd(0.16, 0.26), life: rnd(0.18, 0.32), g: 0 }); }   // llamas por los tubos de escape
     this.car.anim(this.clock, v * (dt ? 1 : 0) * dt * 60); const hop = st === 'won' ? this.party.hop() : 0; this.bob = hop + Math.abs(Math.sin(this.clock * 9)) * 0.03 * Math.min(1, v / 5);
     if (st === 'won') this.face = angDamp(this.face, 0.25 + Math.sin(this.endT * 3) * 0.5, 5, rdt); this.player.position.set(this.x, hop, this.z); this.player.rotation.y = this.face; const lz = clamp(v / 7, 0, 1) * 0.1; this.player.rotation.x = 0; this.car.root.rotation.x = damp(this.car.root.rotation.x, st === 'dead' ? 1.35 : lz, 8, dt);
     // torre
-    if (this.n) { const br = this.sim.step(dt, this.x, this.z, this.vx, this.vz); if (br >= 0 && !rest && (move || st === 'dead')) this.collapse(br); if (this.sim.tension > 0.72 && move) audio.play('creak', this.sim.tension); } else this.sim.tension = 0;
+    if (this.n) { const br = this.sim.step(dt, this.x, this.z, this.vx, this.vz); if (br >= 0 && !rest && !this.extra.star && (move || st === 'dead')) this.collapse(br); if (this.sim.tension > 0.72 && move) audio.play('creak', this.sim.tension); } else this.sim.tension = 0;
     if (act) { this.updateWhip(dt); this.updateDrift(dt); } this.poseTower(dt); this.ties.draw(act && st !== 'dead' ? this.sim.f : [], this.clock, dt); if (calm) { this.stroll.update(rdt); this.updatePicks(dt); }
     this.extra.update(rest || hold ? 0 : dt); if (act) { this.hazards.update(dt); this.wild.update(dt); this.updateFloors(dt); this.updateEnemies(hold ? 0 : dt); this.updateShots(dt); this.updatePicks(dt); this.updateLoose(dt); this.updatePads(dt); }
     if (st === 'dead' || st === 'won') {
@@ -558,9 +561,9 @@ export class Game {
     for (const k in this.items) { const m = this.items[k]; m.count = (ic[k] ?? -1) + 1; m.visible = m.count > 0; if (m.count) m.instanceMatrix.needsUpdate = true; }
     if (bl) { blob(this.x, this.z, 1.1); for (const f of this.loose) blob(f.x, f.z, 1); this.blobs.count = bn; this.blobs.instanceMatrix.needsUpdate = true; }
     // aro del jugador: vida, golpe y carga del latigazo
-    const live = this.state === 'play'; this.aura.visible = live; if (live) { const u = this.aura.material.uniforms, ch = this.chargeK || 0, h = this.hp / this.maxHp; this.aura.position.set(this.x, 0.07, this.z); this.aura.scale.setScalar(PLAYER.aura * (1 + this.swipe * 0.1)); u.k.value = ch > 0.25 ? ch : h; u.c.value.set(ch > 0.25 ? (ch >= 1 ? '#ffffff' : '#ffd21f') : h > 0.5 ? '#6dff8f' : h > 0.25 ? '#ffc21a' : '#ff3b30'); u.w.value = ch > 0.25 ? 0.16 : 0.09; u.f.value = this.swipe * 0.35 + (ch >= 1 ? 0.3 : 0); this.aura.rotation.y = PI; }
+    const live = this.state === 'play'; this.aura.visible = live; if (live) { const u = this.aura.material.uniforms, X = this.extra.star, ch = X ? 0 : this.chargeK || 0, h = X ? this.extra.left / EVENTS.star.secs : this.hp / this.maxHp; this.aura.position.set(this.x, 0.07, this.z); this.aura.scale.setScalar(PLAYER.aura * (1 + this.swipe * 0.1)); u.k.value = ch > 0.25 ? ch : h; u.c.value.set(X ? '#ffd21f' : ch > 0.25 ? (ch >= 1 ? '#ffffff' : '#ffd21f') : h > 0.5 ? '#6dff8f' : h > 0.25 ? '#ffc21a' : '#ff3b30'); u.w.value = X || ch > 0.25 ? 0.16 : 0.09; u.f.value = this.swipe * 0.35 + (ch >= 1 ? 0.3 : 0); this.aura.rotation.y = PI; }
     // flecha hacia lo más útil: piso caído o plataforma que ya puedes pagar
-    let g = null; const ls = this.loose.filter(f => f.fly === undefined && f.down); if (live && ls.length) { const f = ls.reduce((a, b) => hyp(a.x - this.x, a.z - this.z) < hyp(b.x - this.x, b.z - this.z) ? a : b); g = [f.x, f.z, '#ff5a48']; } else if (live && this.extra.van) g = [this.extra.van.x, this.extra.van.z, '#ffd21f']; else if (live) { const ps = this.pads.filter(p => p.ok); if (ps.length) { const p = ps.reduce((a, b) => hyp(a.x - this.x, a.z - this.z) < hyp(b.x - this.x, b.z - this.z) ? a : b); g = [p.x, p.z, '#ffd21f']; } } else if (this.state === 'calm') g = this.stroll.goal();
+    let g = null; const ls = this.loose.filter(f => f.fly === undefined && (f.down || f.gift)); if (live && ls.length) { const f = ls.reduce((a, b) => hyp(a.x - this.x, a.z - this.z) < hyp(b.x - this.x, b.z - this.z) ? a : b); g = [f.x, f.z, f.gift ? '#ffd21f' : '#ff5a48']; } else if (live && this.extra.van) g = [this.extra.van.x, this.extra.van.z, '#ffd21f']; else if (live) { const ps = this.pads.filter(p => p.ok); if (ps.length) { const p = ps.reduce((a, b) => hyp(a.x - this.x, a.z - this.z) < hyp(b.x - this.x, b.z - this.z) ? a : b); g = [p.x, p.z, '#ffd21f']; } } else if (this.state === 'calm') g = this.stroll.goal();
     const gd = g ? hyp(g[0] - this.x, g[1] - this.z) : 0; this.arrow.visible = !!g && gd > 3; if (this.arrow.visible) { const a = Math.atan2(g[0] - this.x, g[1] - this.z), r = 3.1 + Math.sin(this.clock * 8) * 0.18; this.arrow.position.set(this.x + Math.sin(a) * r, 0.12, this.z + Math.cos(a) * r); this.arrow.rotation.y = a; this.arrow.material.color.set(g[2]); }
   }
 }
