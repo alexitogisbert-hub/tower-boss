@@ -6,7 +6,8 @@ import { Signs } from './signs.js';
 import { park } from './city.js';
 import { LANDS } from './lands.js';
 import { paintTile, paintRoad, paintZebra, paintMask, TILE, LANE, REACH } from './ground.js';
-import { ways, dead, cross, shore, joints, spot, cut, nearest, site, mood, plots, roof, survey, WALL, AVE, ROAD, WIDE, CITY } from './streets.js';
+import { ways, dead, cross, shore, joints, spot, cut, nearest, site, mood, mouth, plots, avenue, roof, survey, AVE, ROAD, WIDE, CITY } from './streets.js';
+import { pave } from './paths.js';
 import { foot } from './solid.js';
 
 export const SIDE = 36;   // lado de una manzana
@@ -26,8 +27,6 @@ const strip = () => ({ P: [], U: [], I: [] });
 function band(o, w, z0, z1, l0, l1, turn, n = 1) {
   for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, p = cut(w, z0 + (z1 - z0) * a), q = cut(w, z0 + (z1 - z0) * b), u = Math.abs(p.tz), v = Math.abs(q.tz), k = o.P.length / 3; o.P.push(p.x + l0 / u, 0, p.z, p.x + l1 / u, 0, p.z, q.x + l1 / v, 0, q.z, q.x + l0 / v, 0, q.z); o.U.push(...(turn === 2 ? [0.04, 0.5, 0.04, 0.5, 0.04, 0.5, 0.04, 0.5] : turn ? [a, 0, a, 1, b, 1, b, 0] : [0, a, 1, a, 1, b, 0, b])); o.I.push(k, k + 3, k + 2, k, k + 2, k + 1); }
 }
-// La calle sale de la rotonda con el ancho de una avenida y se estrecha enseguida
-const mouth = w => s => { const k = clamp(1 - Math.min(s, w.len - s) / 9, 0, 1); return WALL + (AVE - WALL) * k * k * (3 - 2 * k); };
 // Todo el asfalto de la ciudad. Las casas y lo demás van por manzanas
 export function streets() {
   const g = new T.Group(), A = strip(), X = strip(), Z = strip(); for (const w of dead) ribbon(A, w, 0, w.len, AVE); for (const w of ways) ribbon(A, w, -1, w.len + 1, mouth(w), null, 2.5); for (const w of cross) ribbon(A, w, 0, w.len, AVE, null, 10);
@@ -42,7 +41,7 @@ export function streets() {
 // Acera de toda la ciudad, y el muelle donde acaba
 export function paving() {
   const { x0, x1, z0, z1 } = CITY, g = new T.Group(), W = x1 - x0, H = z1 - z0, f = new T.PlaneGeometry(W, H).rotateX(-PI / 2).translate((x0 + x1) / 2, -0.03, (z0 + z1) / 2), p = f.attributes.position; for (let i = 0; i < 4; i++) f.attributes.uv.setXY(i, p.getX(i) / TILE, -p.getZ(i) / TILE);
-  const m = new T.Mesh(f, new T.MeshLambertMaterial({ map: paintTile(BARRIO) })); m.receiveShadow = true; g.add(m); const b = new B({ lines: false }), X = (x0 + x1) / 2, Z = (z0 + z1) / 2; b.box(W, 1.6, 0.4, '#b9a48c', X, -0.84, z1 - 0.18, { c: 0 });
+  const m = new T.Mesh(f, new T.MeshLambertMaterial({ map: paintTile({ ...BARRIO, out: '#f0dcba' }) })); m.receiveShadow = true; g.add(m); const b = new B({ lines: false }), X = (x0 + x1) / 2, Z = (z0 + z1) / 2; b.box(W, 1.6, 0.4, '#b9a48c', X, -0.84, z1 - 0.18, { c: 0 });
   for (const [w, d, x, z] of [[W + 0.5, 0.7, X, z0], [W + 0.5, 0.7, X, z1], [0.7, H, x0, Z], [0.7, H, x1, Z]]) { b.box(w, 0.16, d, '#fff3e2', x, 0, z, { c: 0 }); b.box(w + 0.5, 0.02, d + 0.5, '#c9eef6', x, SEA + 0.05, z, { c: 0, glow: 0.3 }); } g.add(mesh(b.build(), false, MAT, true)); return g;
 }
 // El mar que rodea la ciudad: una lámina que va contigo, con las olas clavadas a su sitio y meciéndose
@@ -73,6 +72,7 @@ export function furnish() {
   for (const w of [...cross, ...dead]) { const r = rng(5200 + w.P[0][1] | 0); for (const e of [-1, 1]) for (let s = 6, n = 0; s < w.len - 3; s += 8 + r() * 3, n++) { const o = side(spot(w, s), e, 7.3), q = r(); if (nearest(o.x, o.z, ways).d > 8.4 && site(o.x, o.z).r > 36 && [...cross, ...dead].every(c => c === w || nearest(o.x, o.z, [c]).d > AVE + 1)) put({ ...o, k: n % 3 === 0 ? 'luz' : q < 0.6 ? 'planta' : 'trasto', seed: r() * 1e6 | 0 }); } }
   for (const w of [...cross, ...dead.slice(0, 2)]) for (const [s, m] of w.z ? [[0, -0.8], [w.len, 0.8]] : [[w.len, 0.8]]) { const p = spot(w, s); for (let i = -2; i <= 2; i++) put({ x: p.x + p.tx * m - p.tz * i * 2.1, z: p.z + p.tz * m + p.tx * i * 2.1, k: 'bolardo', seed: 1 }); }   // donde una avenida acaba en el paseo, los coches no pasan
   { const r = rng(6400); for (let s = 5, n = 0; s < shore.len - 4; s += 7.5 + r() * 2, n++) { const p = spot(shore, s); put({ ...(n % 2 ? side(p, 1, 0.9) : side(p, -1, 1.5)), k: n % 2 ? r() < 0.55 ? 'trasto' : 'planta' : 'luz', seed: r() * 1e6 | 0 }); } }   // el paseo: farolas junto al agua y bancos que la miran
+  { const r = rng(7300); for (const [x, z, k, ry] of avenue()) put({ x, z, ry, k: k === 'banco' ? 'trasto' : k, sit: k === 'banco', seed: r() * 1e6 | 0 }); }
 }
 
 /* ---- Una manzana ---- */
@@ -84,7 +84,9 @@ const blobs = S => { blot ||= Object.assign(new T.MeshBasicMaterial({ transparen
 // far: versión ligera para el mapa, con una cuarta parte de los triángulos
 export function* block(p, q, far) {
   const g = new T.Group(), b = new B({ lines: false, far }), near = new B({ far }), spots = [], live = [], S = {}, seed = p * 911 + q * 37, signs = zi => S[zi] ||= new Signs(zi, rng(seed + zi)), solids = [], hard = (x, z, a, top, go) => { const i = b.p.length, j = near.p.length; go(); solids.push(...foot(b, i, x, z, a, top), ...foot(near, j, x, z, a, top)); };   // hard: dibuja algo y apunta lo que ocupa
-  for (const o of plots(p * SIDE, q * SIDE, SIDE)) {
+  const lots = plots(p * SIDE, q * SIDE, SIDE), soil = yield* pave(lots, p * SIDE, q * SIDE, SIDE); if (soil) g.add(soil); yield;
+  for (const o of lots) {
+    if (o.k > 1) continue;
     const { x, z } = o, r = rng(o.seed), r2 = rng(o.seed + 77), m = mood(x, z), t = m.t, l = LANDS[m.i], K = kits[m.i], own = m.i && r() < clamp((t - 0.16) / 0.66, 0, 0.9);
     const H = roof(x, z), first = o.d < 12; if (o.k || H < 4.2) { if (o.d < 1.7 || r() > 0.8) continue; const k = Math.min(1.5, 0.9 + r() * 0.6, roof(x, z, 1.4) / 3.2); if (k < 0.4) continue; const T1 = m.i && r() < t * 1.3; hard(x, z, PI / 4, 0.9, () => (T1 ? K : CIUDAD).planta(near, x, z, k, r2, false, T1 ? l.th : BARRIO)); spots.push([x, z, 1.9 * k]); yield; continue; }
     const c = { b, near, g, r, r2, spots, chim: [], live, x, z, dist: 45 };
@@ -99,7 +101,7 @@ export function* block(p, q, far) {
     else if (k === 'planta') { const s = Math.min(1.15, 0.8 + r() * 0.35, low / 3); if (s < 0.4) continue; hard(x, z, PI / 4, 0.9, () => K.planta(near, x, z, s, r2, false, th)); spots.push([x, z, 1.7 * s]); }
     else if (k === 'bolardo') { hard(x, z, 0, 1.7, () => { near.at(x, 0, z); near.cyl(0.2, 0.26, 0.95, '#4a4152', 0, 0.48, 0, { seg: 10 }); near.cyl(0.22, 0.22, 0.14, '#ffd21f', 0, 0.72, 0, { seg: 10, line: false }); near.sph(0.23, '#4a4152', 0, 0.98, 0, { seg: 10 }); }); spots.push([x, z, 0.6]); }
     else if (k === 'mata') { const s = 0.26 + r() * 0.2; kits[m.i].planta(near, x, z, s, () => 0.45 + r2() * 0.55, true, LANDS[m.i].th); spots.push([x, z, 1.6 * s]); }
-    else if (k === 'trasto') { const L = own && K.trastos || Object.values(STREET); hard(x, z, o.ry, 1.7, () => { near.at(x, 0, z, o.ry); L[r() * L.length | 0](near, r2, th.night); }); spots.push([x, z, 1.5]); }
+    else if (k === 'trasto') { const L = o.sit ? [STREET.banco] : own && K.trastos || Object.values(STREET); hard(x, z, o.ry, 1.7, () => { near.at(x, 0, z, o.ry); L[r() * L.length | 0](near, r2, th.night); }); spots.push([x, z, 1.5]); }
     else { const F = own && K.flota ? K.flota[0].filter(a => !/bus|carro|dilig|camion|limu/.test(a)) : AUTOS, L = F.length ? F : AUTOS; hard(x, z, o.ry, 1.7, () => { near.at(x, 0, z, o.ry); park(near, L[o.q * L.length | 0]); }); const s = Math.abs(Math.sin(o.ry)); spots.push([x, z, 1.5 + s * 1.1, 2.6 - s * 1.1]); }
     near.at(); yield;
   }
