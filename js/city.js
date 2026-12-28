@@ -68,7 +68,7 @@ function route(a, k) {
 
 // Quien va a pie: el coche frena si lo tiene delante (devuelve a qué velocidad puede ir) y, pase lo que pase, nunca se le echa encima (stuck)
 const ahead = (c, p) => { const dx = p[0] - c.x, dz = p[1] - c.z; return [dx * c.hx + dz * c.hz - c.len / 2, Math.abs(dz * c.hx - dx * c.hz)]; };
-const yields = (c, p, want) => { const [f, l] = ahead(c, p); return f > -c.len / 2 && f < 8 && l < c.wide / 2 + 1.4 ? Math.min(want, Math.max(0, (f - 1.6) * 1.6)) : want; };
+const yields = (c, p, want) => { const [f, l] = ahead(c, p); return f > -c.len / 2 && f < 8 && l < c.wide / 2 + 1.4 ? Math.min(want, f < 0 && l > c.wide / 2 + 0.5 ? 1.5 : Math.max(0, (f - 1.6) * 1.6)) : want; };   // a su lado, sin estorbarle, sigue despacio: si esperase, no se iría nunca
 const stuck = (c, p, dt) => { const [f, l] = ahead(c, p); return f > -0.6 && f < 0.66 + c.v * dt && l < c.wide / 2 + 0.58; };
 const girth = b => { let w = 0; for (let i = 0; i < b.p.length; i += 3) if (b.p[i + 1] < 1.7) w = Math.max(w, Math.abs(b.p[i])); return w * 2; };
 const box = c => { const o = Math.min(0.85, c.wide / 2); return { x: c.x, z: c.z, s: c.hx, c: c.hz, w: c.wide / 2 - o, d: c.len / 2 - o, o, r: Math.hypot(c.wide, c.len) / 2 }; };   // lo que ocupa un coche en marcha, para chocar con él. Con las esquinas redondas, quien lo empuja resbala y lo rodea en vez de quedarse clavado

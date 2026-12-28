@@ -6,7 +6,7 @@ import { Signs } from './signs.js';
 import { park } from './city.js';
 import { LANDS } from './lands.js';
 import { paintTile, paintRoad, paintZebra, paintMask, TILE, LANE, REACH } from './ground.js';
-import { ways, dead, cross, shore, joints, spot, cut, nearest, site, mood, mouth, plots, avenue, roof, survey, AVE, ROAD, WIDE, CITY } from './streets.js';
+import { ways, dead, cross, coast, sea, inland, joints, spot, cut, nearest, site, mood, mouth, plots, avenue, roof, survey, edge, AVE, ROAD, WIDE, CITY, PASEO } from './streets.js';
 import { pave } from './paths.js';
 import { foot } from './solid.js';
 
@@ -38,11 +38,12 @@ export function streets() {
   g.add(flat(A.P, A.U, A.I, lam({ map: paintRoad(BARRIO) }), -190), flat(X.P, X.U, X.I, lam({ color: BARRIO.road }), -189), flat(Z.P, Z.U, Z.I, lam({ map: paintZebra(BARRIO) }), -188));
   return g;
 }
-// Acera de toda la ciudad, y el muelle donde acaba
+// Suelo de toda la isla y, siguiendo la costa, el muro del muelle con su remate y su espuma
 export function paving() {
-  const { x0, x1, z0, z1 } = CITY, g = new T.Group(), W = x1 - x0, H = z1 - z0, f = new T.PlaneGeometry(W, H).rotateX(-PI / 2).translate((x0 + x1) / 2, -0.03, (z0 + z1) / 2), p = f.attributes.position; for (let i = 0; i < 4; i++) f.attributes.uv.setXY(i, p.getX(i) / TILE, -p.getZ(i) / TILE);
-  const m = new T.Mesh(f, new T.MeshLambertMaterial({ map: paintTile({ ...BARRIO, out: '#f0dcba' }) })); m.receiveShadow = true; g.add(m); const b = new B({ lines: false }), X = (x0 + x1) / 2, Z = (z0 + z1) / 2; b.box(W, 1.6, 0.4, '#b9a48c', X, -0.84, z1 - 0.18, { c: 0 });
-  for (const [w, d, x, z] of [[W + 0.5, 0.7, X, z0], [W + 0.5, 0.7, X, z1], [0.7, H, x0, Z], [0.7, H, x1, Z]]) { b.box(w, 0.16, d, '#fff3e2', x, 0, z, { c: 0 }); b.box(w + 0.5, 0.02, d + 0.5, '#c9eef6', x, SEA + 0.05, z, { c: 0, glow: 0.3 }); } g.add(mesh(b.build(), false, MAT, true)); return g;
+  const P = coast.P, n = P.length - 1, g = new T.Group(), f = new T.ShapeGeometry(new T.Shape(P.slice(0, n).map(([x, z]) => new T.Vector2(x, -z)))).rotateX(-PI / 2).translate(0, -0.03, 0), p = f.attributes.position; for (let i = 0; i < p.count; i++) f.attributes.uv.setXY(i, p.getX(i) / TILE, -p.getZ(i) / TILE);
+  const m = new T.Mesh(f, new T.MeshLambertMaterial({ map: paintTile({ ...BARRIO, out: '#f0dcba' }) })); m.receiveShadow = true; g.add(m); const V = [], N = [], C = [], I = [], c = new T.Color();
+  for (const [a, y0, b, y1, col] of [[0.45, 0.07, -0.25, 0.07, '#fff3e2'], [-0.25, 0.07, -0.25, -1.7, '#b9a48c'], [-0.25, SEA + 0.05, -1.15, SEA + 0.04, '#c9eef6']]) { c.set(col); const k = V.length / 3; P.forEach(([x, z], i) => { const q = P[(i + 1) % n], o = P[(i - 1 + n) % n], l = hyp(q[0] - o[0], q[1] - o[1]), nx = (o[1] - q[1]) / l, nz = (q[0] - o[0]) / l; for (const [d, y] of [[a, y0], [b, y1]]) { V.push(x + nx * d, y, z + nz * d); y0 > 0 && y1 < 0 ? N.push(-nx, 0, -nz) : N.push(0, 1, 0); C.push(c.r, c.g, c.b); } if (i < n) { const o = k + i * 2; I.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); } }); }
+  const e = new T.BufferGeometry(); for (const [k, L] of [['position', V], ['normal', N], ['color', C]]) e.setAttribute(k, new T.Float32BufferAttribute(L, 3)); e.setIndex(I); g.add(new T.Mesh(e, new T.MeshLambertMaterial({ vertexColors: true }))); return g;
 }
 // El mar que rodea la ciudad: una lámina que va contigo, con las olas clavadas a su sitio y meciéndose
 const SEA = -1.3; export function water() {
@@ -51,7 +52,7 @@ const SEA = -1.3; export function water() {
 }
 // El suelo de un sitio se come el de la ciudad: manchas cada vez más juntas y, al final, su propio camino
 export function* mantle(i) {
-  const l = LANDS[i], th = l.th, [X, Z] = l.at, n = 10, P = [], U = [], V = [], I = [], C = [], tex = paintTile(th); yield; const mask = paintMask(60 + i, (x, z) => nearest(x + X, z + Z, ways).d); mask.channel = 1; yield;
+  const l = LANDS[i], th = l.th, [X, Z] = l.at, n = 10, P = [], U = [], V = [], I = [], C = [], tex = paintTile(th); yield; const mask = paintMask(60 + i, (x, z) => { const o = nearest(x + X, z + Z); return o.w ? o.d - o.w.wall : 99; }, (x, z, r) => edge(x + X, z + Z) > r + 1); mask.channel = 1; yield;
   for (let j = 0; j <= n; j++) for (let k = 0; k <= n; k++) { const x = clamp((k / n - 0.5) * REACH, CITY.x0 - X, CITY.x1 - X), z = clamp((j / n - 0.5) * REACH, CITY.z0 - Z, CITY.z1 - Z); P.push(x, 0, z); U.push((x + X) / TILE, -(z + Z) / TILE); V.push(x / REACH + 0.5, 0.5 - z / REACH); if (j < n && k < n) { const a = j * (n + 1) + k, b = a + n + 1; I.push(a, b, a + 1, a + 1, b, b + 1); } }
   const m = flat(P, U, I, lam({ map: tex, alphaMap: mask }), -150); m.geometry.setAttribute('uv1', new T.Float32BufferAttribute(V, 2));
   yield; const o = { ...strip(), C }, al = (x, z) => clamp((mood(x, z).t - 0.3) / 0.45, 0, 1); for (const w of ways) if (w.a === i) ribbon(o, w, -1, 48, mouth(w), al, 2.5); else if (w.b === i) ribbon(o, w, w.len - 48, w.len + 1, mouth(w), al, 2.5);
@@ -71,7 +72,7 @@ export function furnish() {
     } }
   for (const w of [...cross, ...dead]) { const r = rng(5200 + w.P[0][1] | 0); for (const e of [-1, 1]) for (let s = 6, n = 0; s < w.len - 3; s += 8 + r() * 3, n++) { const o = side(spot(w, s), e, 7.3), q = r(); if (nearest(o.x, o.z, ways).d > 8.4 && site(o.x, o.z).r > 36 && [...cross, ...dead].every(c => c === w || nearest(o.x, o.z, [c]).d > AVE + 1)) put({ ...o, k: n % 3 === 0 ? 'luz' : q < 0.6 ? 'planta' : 'trasto', seed: r() * 1e6 | 0 }); } }
   for (const w of [...cross, ...dead.slice(0, 2)]) for (const [s, m] of w.z ? [[0, -0.8], [w.len, 0.8]] : [[w.len, 0.8]]) { const p = spot(w, s); for (let i = -2; i <= 2; i++) put({ x: p.x + p.tx * m - p.tz * i * 2.1, z: p.z + p.tz * m + p.tx * i * 2.1, k: 'bolardo', seed: 1 }); }   // donde una avenida acaba en el paseo, los coches no pasan
-  { const r = rng(6400); for (let s = 5, n = 0; s < shore.len - 4; s += 7.5 + r() * 2, n++) { const p = spot(shore, s); put({ ...(n % 2 ? side(p, 1, 0.9) : side(p, -1, 1.5)), k: n % 2 ? r() < 0.55 ? 'trasto' : 'planta' : 'luz', seed: r() * 1e6 | 0 }); } }   // el paseo: farolas junto al agua y bancos que la miran
+  { const r = rng(6400); for (let s = 5, n = 0; s < coast.len - 4; s += 7 + r() * 2, n++) { const p = spot(coast, s), q = side(p, 1, 1.35), b = inland(q.x, q.z), seed = r() * 1e6 | 0; if (n % 2) put({ ...side(p, 1, b + 0.7), k: r() < 0.6 ? 'trasto' : 'planta', sit: true, seed }); else put({ ...q, k: 'luz', seed }); const o = side(p, 1, b + 3 + r() * 5); if (edge(o.x, o.z) < PASEO - 1.5 && sea(o.x, o.z).d > b + 2) put({ ...o, k: 'planta', seed: seed + 1 }); } }   // el paseo: farolas junto al agua, bancos que la miran y árboles en los salientes
   { const r = rng(7300); for (const [x, z, k, ry] of avenue()) put({ x, z, ry, k: k === 'banco' ? 'trasto' : k, sit: k === 'banco', seed: r() * 1e6 | 0 }); }
 }
 
@@ -84,9 +85,8 @@ const blobs = S => { blot ||= Object.assign(new T.MeshBasicMaterial({ transparen
 // far: versión ligera para el mapa, con una cuarta parte de los triángulos
 export function* block(p, q, far) {
   const g = new T.Group(), b = new B({ lines: false, far }), near = new B({ far }), spots = [], live = [], S = {}, seed = p * 911 + q * 37, signs = zi => S[zi] ||= new Signs(zi, rng(seed + zi)), solids = [], hard = (x, z, a, top, go) => { const i = b.p.length, j = near.p.length; go(); solids.push(...foot(b, i, x, z, a, top), ...foot(near, j, x, z, a, top)); };   // hard: dibuja algo y apunta lo que ocupa
-  const lots = plots(p * SIDE, q * SIDE, SIDE), soil = yield* pave(lots, p * SIDE, q * SIDE, SIDE); if (soil) g.add(soil); yield;
+  const lots = plots(p * SIDE, q * SIDE, SIDE), soil = yield* pave(p * SIDE, q * SIDE, SIDE); if (soil) g.add(soil); yield;
   for (const o of lots) {
-    if (o.k > 1) continue;
     const { x, z } = o, r = rng(o.seed), r2 = rng(o.seed + 77), m = mood(x, z), t = m.t, l = LANDS[m.i], K = kits[m.i], own = m.i && r() < clamp((t - 0.16) / 0.66, 0, 0.9);
     const H = roof(x, z), first = o.d < 12; if (o.k || H < 4.2) { if (o.d < 1.7 || r() > 0.8) continue; const k = Math.min(1.5, 0.9 + r() * 0.6, roof(x, z, 1.4) / 3.2); if (k < 0.4) continue; const T1 = m.i && r() < t * 1.3; hard(x, z, PI / 4, 0.9, () => (T1 ? K : CIUDAD).planta(near, x, z, k, r2, false, T1 ? l.th : BARRIO)); spots.push([x, z, 1.9 * k]); yield; continue; }
     const c = { b, near, g, r, r2, spots, chim: [], live, x, z, dist: 45 };
@@ -106,8 +106,7 @@ export function* block(p, q, far) {
     near.at(); yield;
   }
   // Barandilla del muelle
-  { const X = p * SIDE, Z = q * SIDE, rail = (x, z, ry) => { near.at(x, 0, z, ry); near.box(3, 0.18, 0.24, '#fff3e2', 0, 1.02, 0, { c: 0.03 }); near.box(3, 0.1, 0.1, '#2f8f9c', 0, 0.6, 0, { c: 0, line: false }); near.cyl(0.11, 0.13, 1, '#2f8f9c', -1.5, 0.5, 0, { seg: 8 }); near.sph(0.17, '#ffc93d', -1.5, 1.16, 0, { seg: 8 }); };
-    for (const x of [CITY.x0, CITY.x1]) if (Math.floor(x / SIDE) === p) { for (let z = Z + 1.5; z < Z + SIDE; z += 3) if (z > CITY.z0 && z < CITY.z1) rail(x, z, PI / 2); yield; } for (const z of [CITY.z0, CITY.z1]) if (Math.floor(z / SIDE) === q) { for (let x = X + 1.5; x < X + SIDE; x += 3) if (x > CITY.x0 && x < CITY.x1) rail(x, z, 0); yield; } near.at(); }
+  if (edge((p + 0.5) * SIDE, (q + 0.5) * SIDE) < SIDE) { const P = coast.P; let n = 0; for (let i = 1; i < P.length; i++) { const [x, z] = P[i - 1], [a, c] = P[i], X = (x + a) / 2, Z = (z + c) / 2, l = hyp(a - x, c - z) / 2; if (Math.floor(X / SIDE) !== p || Math.floor(Z / SIDE) !== q) continue; near.at(X, 0, Z, Math.atan2(z - c, a - x)); near.box(l * 2 + 0.1, 0.18, 0.24, '#fff3e2', 0, 1.02, 0, { c: 0.03 }); near.box(l * 2, 0.1, 0.1, '#2f8f9c', 0, 0.6, 0, { c: 0, line: false }); near.cyl(0.11, 0.13, 1, '#2f8f9c', -l, 0.5, 0, { seg: 8 }); near.sph(0.17, '#ffc93d', -l, 1.16, 0, { seg: 8 }); if (++n % 8 === 0) yield; } near.at(); }
   if (far) for (const k of ['p', 'n', 'c', 'f']) { b[k] = b[k].concat(near[k]); near[k] = []; }
   for (const o of [b, near]) if (o.p.length) { const m = mesh(o.build(), false, MAT, true); m.receiveShadow = false; m.matrixAutoUpdate = false; g.add(m); yield; }
   for (const zi in S) if (S[zi].p.length) { g.add(S[zi].build(sheet(zi))); yield; } if (spots.length) g.add(blobs(spots)); for (const f of live) f(0, 0); return { g, live, solids, far: !!far };

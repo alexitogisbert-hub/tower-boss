@@ -8,7 +8,7 @@ import { paintGround, SIZE } from './ground.js';
 import { floorGeo, roofGeo, ITEM_GEO } from './models.js';
 import { FLOOR_H } from './tower.js';
 import { LANDS, unpack, bank, cap } from './lands.js';
-import { ways, roads, cross, stops, far, gates, spoke, spot, nearest, site, mood, RIM, ARCH, ARM, CITY } from './streets.js';
+import { ways, roads, cross, stops, far, gates, spoke, spot, nearest, site, mood, sea, RIM, ARCH, ARM } from './streets.js';
 import { SIDE, streets, paving, water, mantle, block, furnish, forget } from './blocks.js';
 import { foot, slide } from './solid.js';
 import { t as tr } from './text.js';
@@ -123,7 +123,7 @@ export class Town extends World {
       if (s.i >= this.m) for (const w of ways) if (w.b === s.i) { const { u, v, l, t } = side(w.kb); if (l > 20 && l < SHUT && Math.abs(t) < 4) { o.x += u * (SHUT - l); o.z += v * (SHUT - l); n = [-u, -v]; } }   // la puerta es recta: delante de ella no se resbala hacia los lados
     }
     if (this.locked && s.i === 0 && s.r > IN) { o.x = X + (x0 - X) / s.r * IN; o.z = Z + (z0 - Z) / s.r * IN; n = [(x0 - X) / s.r, (z0 - Z) / s.r]; }
-    if (o.x < CITY.x0 + M) { o.x = CITY.x0 + M; n = [-1, 0]; } if (o.x > CITY.x1 - M) { o.x = CITY.x1 - M; n = [1, 0]; } if (o.z < CITY.z0 + M) { o.z = CITY.z0 + M; n = [0, -1]; } if (o.z > CITY.z1 - M) { o.z = CITY.z1 - M; n = [0, 1]; }
+    const e = sea(o.x, o.z); if (e.d < M) { const l = Math.min(M - e.d, 30); o.x += e.nx * l; o.z += e.nz * l; n = [-e.nx, -e.nz]; }
     this.was = [o.x, o.z]; return n;
   }
   // Hacia dónde ir para llegar a (tx, tz) por las calles: un punto del camino, unos metros por delante

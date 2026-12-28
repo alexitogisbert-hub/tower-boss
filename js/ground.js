@@ -215,9 +215,9 @@ export function paintRoad(th) {
 export const paintZebra = th => canvasTex(256, 64, x => { x.fillStyle = th.mark; for (let i = 0; i < 11; i++) x.fillRect(4 + i * 23, 4, 13, 56); }, { aniso: 8 });
 // Hasta dónde llega el suelo de un sitio: entero alrededor de su plaza y, según te alejas, manchas cada vez más sueltas. road: distancia a la calle más cercana
 export const REACH = 172;
-export function paintMask(seed, road) {
+export function paintMask(seed, road, inn) {
   const t = canvasTex(1024, 1024, x => {
     const r = rng(seed); x.fillStyle = '#000'; x.fillRect(0, 0, 1024, 1024); x.scale(1024 / REACH, 1024 / REACH); x.translate(REACH / 2, REACH / 2); x.fillStyle = '#fff'; x.beginPath(); for (let i = 0; i < 90; i++) { const a = i / 90 * TAU, d = 43 + Math.sin(a * 7 + seed) * 1.6 + Math.sin(a * 17) * 1.3 + r(); x.lineTo(Math.cos(a) * d, Math.sin(a) * d); } x.fill();
-    for (let i = 0; i < 1700; i++) { const a = r() * TAU, d = 40 + Math.sqrt(r()) * 42, k = (83 - d) / 42, X = Math.cos(a) * d, Y = Math.sin(a) * d, on = road(X, Y) < 4.6, R = (0.35 + 2.7 * k * k) * (0.6 + r() * 0.8) * (on ? 0.66 : 1), q = r(); if (q > k ** 1.5 * (on ? 0.75 : 1.15) + 0.03) continue; for (let j = 0; j < 4; j++) { x.beginPath(); x.ellipse(X + (r() - 0.5) * R * 1.5, Y + (r() - 0.5) * R * 1.1, R * (0.5 + r() * 0.5), R * (0.3 + r() * 0.4), 0, 0, 7); x.fill(); } }
+    for (let i = 0; i < 1700; i++) { const a = r() * TAU, d = 40 + Math.sqrt(r()) * 42, k = (83 - d) / 42, X = Math.cos(a) * d, Y = Math.sin(a) * d, on = road(X, Y) < 0.5, R = (0.35 + 2.7 * k * k) * (0.6 + r() * 0.8) * (on ? 0.66 : 1), q = r(); if (!inn(X, Y, R * 1.8) || (on && d > 47) || q > k ** 1.5 * (on ? 0.75 : 1.15) + 0.03) continue; for (let j = 0; j < 4; j++) { x.beginPath(); x.ellipse(X + (r() - 0.5) * R * 1.5, Y + (r() - 0.5) * R * 1.1, R * (0.5 + r() * 0.5), R * (0.3 + r() * 0.4), 0, 0, 7); x.fill(); } }
   }); t.colorSpace = T.NoColorSpace; return t;
 }
