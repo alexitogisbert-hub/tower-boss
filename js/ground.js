@@ -145,7 +145,7 @@ export function paintGround(th, z, spots, { px = 2048, gates = null } = {}) {
     if (dirt) { for (const d of [25.6, 26.95, 27.95, 29.3]) ring(d, 0.4, dk(0.12, dirt)); for (const a of A) { x.save(); x.rotate(a); x.fillStyle = th.road; x.fillRect(29.2, -5.5, 3, 11); x.restore(); } }
     else {
       x.strokeStyle = th.mark; x.lineWidth = 0.28; x.setLineDash([1.8, 1.8]); x.beginPath(); x.arc(0, 0, 27.4, 0, TAU); x.stroke(); x.setLineDash([]);
-      for (const a of A) { x.save(); x.rotate(a); x.fillStyle = th.mark; for (let i = -5; i <= 5; i++) x.fillRect(25, i * 1.0 - 0.28, 4.6, 0.56); x.restore(); }
+      for (const a of A) { x.save(); x.rotate(a); wedge(x, 25, 29.6, -0.112, 0.112, th.road); for (let i = 0; i < 5; i++) wedge(x, 25.35 + i * 0.9, 25.85 + i * 0.9, -0.1, 0.1, th.mark); x.restore(); }   // paso de cebra: las rayas, a lo largo de la calzada; se cruza de una a otra
       // bocas de las avenidas: la calzada corta la acera, con ceda el paso para el que entra
       for (const a of A) { x.save(); x.rotate(a); x.fillStyle = th.road; x.fillRect(29.2, -5.5, 3, 11); x.fillStyle = th.mark; x.fillRect(30.4, -0.14, 1.8, 0.28); for (let i = 0; i < 4; i++) x.fillRect(30.4, -5.1 + i * 1.25, 0.42, 0.8); x.restore(); }
       for (let i = 0; i < 6; i++) { const a = 0.3 + i * 1.05, X = Math.cos(a) * 26.3, Y = Math.sin(a) * 26.3; x.fillStyle = dk(0.4); x.beginPath(); x.arc(X, Y, 0.62, 0, TAU); x.fill(); x.fillStyle = lt(0.16); x.beginPath(); x.arc(X, Y, 0.5, 0, TAU); x.fill(); x.fillStyle = dk(0.4); for (let j = -1; j < 2; j++) x.fillRect(X - 0.32, Y + j * 0.22 - 0.05, 0.64, 0.1); }

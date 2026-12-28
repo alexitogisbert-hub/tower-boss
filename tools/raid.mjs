@@ -12,7 +12,7 @@ const open = async (lang = 'es') => {
 };
 await Promise.all([
   async () => { // tres rondas seguidas con la misma torre, tocando las cartas de verdad
-    const { p, run } = await open(); const card = async i => { await p.waitForTimeout(500); const r = await p.locator('#dCards [data-k]').nth(i).boundingBox(); await p.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2); await p.waitForFunction(() => !g.raid.open, null, { timeout: 4000 }); };
+    const { p, run } = await open(); const card = async i => { await p.waitForTimeout(1000); const r = await p.locator('#dCards [data-k]').nth(i).boundingBox(); await p.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2); await p.waitForFunction(() => !g.raid.open, null, { timeout: 4000 }); };
     await run(() => {
       raid(1, 9); step(2); ok('la primera ronda trae monos', g.raid.r === 1 && LANDSOK()); function LANDSOK() { let n = 0; step(14, () => { g.hp = 1e4; n = Math.max(n, g.enemies.filter(e => e.k === 'mono').length); return !n; }); return n > 0; }
       tower(9); g.hp = 50; g.maxHp = 100; window.T0 = F(); window.V0 = g.value; const f = g.sim.f; g.collapse?.(7, 1, 0); window.fell = g.loose.length; round(); });

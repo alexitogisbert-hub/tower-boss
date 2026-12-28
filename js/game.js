@@ -23,6 +23,9 @@ const hyp = Math.hypot, A = {};   // A: lo que decide cada bicho en un fotograma
 export const money = v => { v = Math.round(v); if (EN) return v < 1e5 ? '$' + v.toLocaleString('en-US') : v < 999500 ? '$' + Math.round(v / 1000) + 'K' : '$' + (v / 1e6).toFixed(2) + 'M'; return v < 10000 ? '$' + v : v < 1e5 ? '$' + String(v).replace(/(\d{3})$/, '.$1') : v < 999500 ? '$' + Math.round(v / 1000) + ' mil' : '$' + (v / 1e6).toFixed(2).replace('.', ',') + ' M'; };
 export const buzz = p => { try { navigator.vibrate?.(p); } catch { /* no disponible */ } };
 
+// Silueta del jugador: solo se dibuja donde algo lo tapa, para no perderlo de vista por los callejones de la ciudad
+const ghost = (color, side = T.FrontSide) => new T.MeshBasicMaterial({ color, side, depthFunc: T.GreaterDepth, depthWrite: false, fog: false }), GHOST = [ghost('#ffffff'), ghost('#2a1a1f', T.BackSide)];   // relleno y contorno
+
 export class Game {
   constructor({ scene, fx, world, ui, save }) {
     Object.assign(this, { scene, fx, world, ui, save });
@@ -67,7 +70,8 @@ export class Game {
     this.mast = {}; for (const k in FLOORS) this.mast[k] = 1 + (d.mast[k] || 0) * MASTER.per;
   }
   get boss() { return this.bosses.find(b => !b.dead) || null; }
-  setCarrier(k) { if (this.ck !== k) { this.player.clear(); this.car = CARRIER[k](); this.player.add(this.car.root); this.ck = k; } this.cap = this.inf ? Infinity : CARRIERS[k].cap; }
+  setCarrier(k) {
+    if (this.ck !== k) { this.player.clear(); this.car = CARRIER[k](); this.player.add(this.car.root); this.ck = k; const L = []; this.car.root.traverse(m => { if (m.isMesh) L.push(m); }); for (const m of L) { m.renderOrder = 2; const line = m.parent.userData.line === m, s = new T.Mesh(m.geometry, GHOST[+line]); s.renderOrder = line ? 0.5 : 1; if (line) s.scale.setScalar(1.06); m.add(s); } } this.cap = this.inf ? Infinity : CARRIERS[k].cap; }
   clearTower() { if (this.sim) { this.sim.f.length = 0; this.sim.tension = 0; } this.floors3.clear(); }
   // Nivel de peligro: el del nivel, o el que marca el reloj en la Torre infinita
   get heat() { return this.inf ? Math.min(INF.max, Math.floor(this.t / INF.heat)) : this.land ? this.zone : Math.min(this.zone, 8); }
@@ -505,7 +509,7 @@ export class Game {
     // movimiento
     this.maxV = PLAYER.speed * this.k.speed * (calm ? this.world.pace : (this.perk.light ? 1 : 1 - PLAYER.weight * this.n) * (this.bog > 0 ? 0.55 : 1) * (this.extra.star ? EVENTS.star.speed : 1)); this.stun -= dt; const I = this.input, k = move && this.stun <= 0 ? I.m : 0, b = this; drive(b, I.x * k * this.maxV, I.z * k * this.maxV, this.n, dt, this.shoes || PLAYER);
     this.x += this.vx * dt; this.z += this.vz * dt; const v = hyp(this.vx, this.vz), hit = this.world.collide(this, 0.6); if (hit) { const q = this.vx * hit[0] + this.vz * hit[1]; if (q < 0) { this.vx -= hit[0] * q; this.vz -= hit[1] * q; } }
-    if (calm && this.stroll.map) this.vx = this.vz = 0; else if (calm) { const h = this.world.hold(this); if (h) { const q = this.vx * h[0] + this.vz * h[1]; if (q > 0) { this.vx -= h[0] * q; this.vz -= h[1] * q; } } } else { const rr = hyp(this.x, this.z), lim = R + 0.4; if (rr > lim) { const nx = this.x / rr, nz = this.z / rr; this.x = nx * lim; this.z = nz * lim; const q = this.vx * nx + this.vz * nz; if (q > 0) { this.vx -= nx * q; this.vz -= nz * q; } } }
+    GHOST[0].visible = GHOST[1].visible = calm && !this.stroll.map; if (calm && this.stroll.map) this.vx = this.vz = 0; else if (calm) { const h = this.world.hold(this); if (h) { const q = this.vx * h[0] + this.vz * h[1]; if (q > 0) { this.vx -= h[0] * q; this.vz -= h[1] * q; } } } else { const rr = hyp(this.x, this.z), lim = R + 0.4; if (rr > lim) { const nx = this.x / rr, nz = this.z / rr; this.x = nx * lim; this.z = nz * lim; const q = this.vx * nx + this.vz * nz; if (q > 0) { this.vx -= nx * q; this.vz -= nz * q; } } }
     if (play && !this.extra.star) for (const r of this.world.rocks) { r.cd -= dt; if (r.cd <= 0 && v > 2.6 && hyp(r.x - this.x, r.z - this.z) < r.r + 0.42) this.trip(r, v); }
     if (v > 0.5) this.face = angDamp(this.face, Math.atan2(this.vx, this.vz), 13, dt);
     if (this.perk.light && play && v > this.maxV * 0.75 && Math.random() < dt * 40) { const s = pick([-0.32, 0.32]), c = Math.cos(this.face), q = Math.sin(this.face), x = this.x + s * c - 0.65 * q, z = this.z - s * q - 0.65 * c; this.fx.glow.add({ x, y: 2.1, z, vx: -q * 4 + rnd(-0.6, 0.6), vy: rnd(0, 1), vz: -c * 4 + rnd(-0.6, 0.6), c: pick(['#ff7a1f', '#ffc43a']), s: rnd(0.16, 0.26), life: rnd(0.18, 0.32), g: 0 }); }   // llamas por los tubos de escape

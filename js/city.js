@@ -66,13 +66,20 @@ function route(a, k) {
   const r = path(P); return Object.assign(r, { stop: r.L[n0], join: r.L[n1], leave: r.L[n2], out: r.L[n3], J: from });
 }
 
+// Quien va a pie: el coche frena si lo tiene delante (devuelve a qué velocidad puede ir) y, pase lo que pase, nunca se le echa encima (stuck)
+const ahead = (c, p) => { const dx = p[0] - c.x, dz = p[1] - c.z; return [dx * c.hx + dz * c.hz - c.len / 2, Math.abs(dz * c.hx - dx * c.hz)]; };
+const yields = (c, p, want) => { const [f, l] = ahead(c, p); return f > -c.len / 2 && f < 8 && l < c.wide / 2 + 1.4 ? Math.min(want, Math.max(0, (f - 1.6) * 1.6)) : want; };
+const stuck = (c, p, dt) => { const [f, l] = ahead(c, p); return f > -0.6 && f < 0.66 + c.v * dt && l < c.wide / 2 + 0.58; };
+const girth = b => { let w = 0; for (let i = 0; i < b.p.length; i += 3) if (b.p[i + 1] < 1.7) w = Math.max(w, Math.abs(b.p[i])); return w * 2; };
+const box = c => { const o = Math.min(0.85, c.wide / 2); return { x: c.x, z: c.z, s: c.hx, c: c.hz, w: c.wide / 2 - o, d: c.len / 2 - o, o, r: Math.hypot(c.wide, c.len) / 2 }; };   // lo que ocupa un coche en marcha, para chocar con él. Con las esquinas redondas, quien lo empuja resbala y lo rodea en vez de quedarse clavado
+
 export class City {
   // night: faros sobre el asfalto · chim: chimeneas [x, y, z] · fleet: vehículos del escenario
   // few: solo los primeros de la rotonda, sin avenidas (las zonas de la ciudad)
   constructor(group, night, chim, fleet = USUAL, puff = night ? '#8f7fd0' : '#fff6ee', few = 0) {
     if (few) fleet = [fleet[0].slice(0, few), []];
     this.t = 0; this.cars = []; this.routes = [0, 1, 2, 3].map(a => [1, 2, 3].map(k => route(a, k)));
-    const mat = mesh(new T.BufferGeometry()).material, geo = {}, make = kind => { if (!geo[kind]) { const b = new B(), [k, c] = kind.split(':'), len = FLEET[k](b, c); geo[kind] = { g: b.build(), len }; } const m = mesh(geo[kind].g, false, mat); m.receiveShadow = false; m.rotation.order = 'YXZ'; group.add(m); return { m, len: geo[kind].len, ph: rnd(6), x: 0, z: 0, hx: 0, hz: 1, v: 0, s: 0, i: 0, wait: 0, turn: 0, on: true }; };
+    const mat = mesh(new T.BufferGeometry()).material, geo = {}, make = kind => { if (!geo[kind]) { const b = new B(), [k, c] = kind.split(':'), len = FLEET[k](b, c); geo[kind] = { wide: girth(b), g: b.build(), len }; } const m = mesh(geo[kind].g, false, mat); m.receiveShadow = false; m.rotation.order = 'YXZ'; group.add(m); return { m, len: geo[kind].len, wide: geo[kind].wide, ph: rnd(6), x: 0, z: 0, hx: 0, hz: 1, v: 0, s: 0, i: 0, wait: 0, turn: 0, on: true }; };
     fleet[0].forEach((k, i) => { const c = make(k); c.loop = true; c.r = LOOP; c.base = 5.2; c.s = LOOP.len * (i + 0.3) / fleet[0].length; c.v = c.base; this.place(c, 1); this.cars.push(c); });
     fleet[1].forEach((k, i) => { const c = make(k); c.base = k === 'ice' ? 5.4 : 6.6; this.cars.push(c); this.enter(c, i % 4); c.s = c.r.join + (i * 0.37 % 1) * (c.r.leave - c.r.join) * (i < 4 ? 0.8 : 0); if (i > 3) c.s = 2 + i; this.place(c, 1); });
     const n = this.cars.length, flat = (w, h) => new T.PlaneGeometry(w, h).rotateX(-PI / 2), inst = (g, map, extra) => { const m = new T.InstancedMesh(g, new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, ...extra }), n); m.frustumCulled = false; group.add(m); return m; };
@@ -89,6 +96,7 @@ export class City {
   }
   // ¿Viene alguien por la rotonda hacia el punto donde se incorpora 'c'?
   busy(c) { for (const o of this.cars) { if (o === c || o.loop || !o.on || o.s < o.r.stop || o.s > o.r.leave) continue; const d = mod(Math.atan2(o.z, o.x) - c.r.J, PI * 2) * OUT; if (o.r.leave - o.s < d - 3) continue; if (d < 17 + (c.base - c.v) * 1.7 || d > LAP - 6) return true; } return false; }
+  get boxes() { return this.cars.filter(c => c.on).map(c => ({ ...box(c), e: Math.sign(c.x * c.hz - c.z * c.hx) })); }   // se esquivan por fuera: por dentro está la valla
   // ped: quien cruza la calzada a pie. Los coches frenan
   update(dt, dance, ped) {
     this.t += dt; let n = 0;
@@ -96,9 +104,9 @@ export class City {
       if (!c.on) { if ((c.wait -= dt) > 0) continue; const a = Math.random() * 4 | 0, p = this.routes[a][0].P[0]; if (this.cars.some(o => o.on && Math.hypot(o.x - p[0], o.z - p[1]) < 9)) { c.wait = 0.5; continue; } this.enter(c, a); }
       const r = c.r, bend = !c.loop && ((c.s > r.stop - 3 && c.s < r.join) || (c.s > r.leave - 3 && c.s < r.out)); let want = c.base * (bend ? 0.66 : 1);
       for (const o of this.cars) { if (o === c || !o.on) continue; const dx = o.x - c.x, dz = o.z - c.z, f = dx * c.hx + dz * c.hz, gap = (c.len + o.len) / 2 + 1; if (f > 0 && f < gap + 6 && Math.abs(dz * c.hx - dx * c.hz) < 1.7 && c.hx * o.hx + c.hz * o.hz > 0.2) want = Math.min(want, Math.max(0, (f - gap) * 1.6)); }
-      if (ped) { const dx = ped[0] - c.x, dz = ped[1] - c.z, f = dx * c.hx + dz * c.hz; if (f > 0 && f < c.len / 2 + 8 && Math.abs(dz * c.hx - dx * c.hz) < 2.4) want = Math.min(want, Math.max(0, (f - c.len / 2 - 1.6) * 1.6)); }
+      if (ped) want = yields(c, ped, want);
       if (!c.loop) { const q = r.stop - c.len / 2 - c.s; if (q > -0.6 && q < 7 && this.busy(c)) want = Math.min(want, Math.max(0, q * 1.5)); }
-      const v0 = c.v; c.v += clamp(want - c.v, -13 * dt, 4.5 * dt); c.s += c.v * dt;
+      const v0 = c.v; c.v += clamp(want - c.v, -13 * dt, 4.5 * dt); if (ped && stuck(c, ped, dt)) c.v = 0; c.s += c.v * dt;
       if (c.s >= r.len) { if (c.loop) { c.s -= r.len; c.i = 0; } else { c.on = false; c.m.visible = false; c.wait = rnd(0.4, 3); continue; } }
       this.place(c, 0, dt); const m = c.m, k = c.loop ? 1 : clamp(Math.min(c.s, r.len - c.s) / 3 + 0.02, 0.02, 1), run = c.v / c.base, hop = Math.abs(Math.sin(this.t * 7 + c.ph)); m.position.set(c.x, hop * (0.05 * run + 0.16 * (dance - 1)), c.z); m.rotation.z = clamp(c.turn * 0.09, -0.13, 0.13); m.rotation.x += (clamp((v0 - c.v) / Math.max(dt, 0.004) * 0.012, -0.05, 0.12) - m.rotation.x) * Math.min(1, dt * 8); m.scale.set(k, k * (1 + (hop - 0.5) * 0.035 * run), k);
       O.rotation.set(0, m.rotation.y, 0); O.position.set(c.x, 0.03, c.z); O.scale.set(2.7 * k, 1, (c.len + 1) * k); O.updateMatrix(); this.blob.setMatrixAt(n, O.matrix); if (this.beam) { O.position.set(c.x + c.hx * c.len * 0.46, 0.05, c.z + c.hz * c.len * 0.46); O.scale.set(4 * k, 1, 6 * k); O.updateMatrix(); this.beam.setMatrixAt(n, O.matrix); } n++;
@@ -110,20 +118,23 @@ export class City {
 
 /* ---- Tu ciudad ---- */
 export const park = (b, kind) => { const [k, c] = kind.split(':'); return FLEET[k](b, c); };   // un coche aparcado, dentro del dibujo de la manzana
-// Tráfico que cruza por la travesía más cercana. Va por x a los dos lados del jugador y frena si lo tiene delante
+// Tráfico de la travesía que se ve: va por un lado, da la vuelta al final y vuelve por el otro. Frena si te tiene delante
 export class Cross {
   constructor(group) {
-    const mat = mesh(new T.BufferGeometry()).material; this.z = null; this.t = 0; this.g = new T.Group(); group.add(this.g);
-    this.cars = ['auto:#ffcf1f', 'bus', 'auto:#ff3b30', 'ice', 'auto:#4f7dff', 'auto:#ffffff'].map((k, i) => { const b = new B(), len = park(b, k), m = mesh(b.build(), false, mat), d = i % 2 ? -1 : 1; m.receiveShadow = false; this.g.add(m); return { m, len, d, u: (i / 6 + 0.06 * d) * 150 - 75, v: 7, base: 6.4 + (i % 3) * 0.5, ph: i }; });
-    this.blob = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-PI / 2), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, map: canvasTex(64, 64, x => { const g = x.createRadialGradient(32, 32, 8, 32, 32, 32); g.addColorStop(0, 'rgba(40,18,40,.62)'); g.addColorStop(0.6, 'rgba(40,18,40,.4)'); g.addColorStop(1, 'rgba(40,18,40,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }) }), 6); this.blob.frustumCulled = false; this.g.add(this.blob);
+    const mat = mesh(new T.BufferGeometry()).material, geo = {}; this.t = 0; this.g = new T.Group(); group.add(this.g); this.road = null;
+    this.cars = ['auto:#ffcf1f', 'bus', 'auto:#ff3b30', 'ice', 'auto:#4f7dff', 'auto:#ffffff', 'auto:#36c26e', 'auto:#ffcf1f', 'auto:#8a5cff'].map((k, i) => { if (!geo[k]) { const b = new B(), len = park(b, k); geo[k] = { len, wide: girth(b), g: b.build() }; } const { len, wide, g } = geo[k], m = mesh(g, false, mat), base = 6.4 + (i % 3) * 0.5; m.receiveShadow = false; this.g.add(m); return { m, len, wide, u: i / 9 + (i % 2) * 0.02, v: base, base, ph: i, x: 0, z: 0, hx: 1, hz: 0 }; });
+    this.blob = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-PI / 2), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, map: canvasTex(64, 64, x => { const g = x.createRadialGradient(32, 32, 8, 32, 32, 32); g.addColorStop(0, 'rgba(40,18,40,.62)'); g.addColorStop(0.6, 'rgba(40,18,40,.4)'); g.addColorStop(1, 'rgba(40,18,40,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }) }), this.cars.length); this.blob.frustumCulled = false; this.g.add(this.blob);
   }
-  // j: el cruce más cercano (x, z) · px, pz: quien va a pie
-  update(dt, j, px, pz) {
-    this.g.visible = !!j; if (!j) return; this.t += dt; this.g.position.set(j.x, 0, j.z);
+  get boxes() { return this.cars.map(box); }
+  // Coloca un coche a u metros del principio del circuito: recta por la derecha, media vuelta, recta de vuelta y media vuelta
+  place(c, w) { const a = w.P[0][0] + 5, l = this.long, h = PI * LANE, u = c.u; if (u < l) { c.x = a + u; c.z = w.z + LANE; c.hx = 1; c.hz = 0; } else if (u < l + h) { const q = (u - l) / LANE; c.x = a + l + Math.sin(q) * LANE; c.z = w.z + Math.cos(q) * LANE; c.hx = Math.cos(q); c.hz = -Math.sin(q); } else if (u < l * 2 + h) { c.x = a + l * 2 + h - u; c.z = w.z - LANE; c.hx = -1; c.hz = 0; } else { const q = (u - l * 2 - h) / LANE; c.x = a - Math.sin(q) * LANE; c.z = w.z - Math.cos(q) * LANE; c.hx = -Math.cos(q); c.hz = Math.sin(q); } }
+  // w: la travesía · px, pz: quien va a pie
+  update(dt, w, px, pz) {
+    const l = this.long = w.len - 10, lap = l * 2 + PI * LANE * 2; if (this.road !== w) { if (!this.road) for (const c of this.cars) c.u *= lap; this.road = w; for (const c of this.cars) this.place(c, w); } this.t += dt; const ped = [px, pz];
     this.cars.forEach((c, i) => {
-      let want = c.base; const front = (o, len, side) => { const f = (o - c.u) * c.d; if (f > 0 && f < c.len / 2 + len / 2 + 9 && side) want = Math.min(want, Math.max(0, (f - c.len / 2 - len / 2 - 1.4) * 1.6)); }, z = c.d * LANE;   // cada uno por su derecha
-      for (const o of this.cars) if (o !== c && o.d === c.d) front(o.u, o.len, true); front(px - j.x, 1.2, Math.abs(pz - j.z - z) < 2.5); c.v += clamp(want - c.v, -14 * dt, 5 * dt); c.u += c.d * c.v * dt; if (c.u * c.d > 75) { c.u -= 150 * c.d; c.v = c.base; }
-      const k = clamp((75 - Math.abs(c.u)) / 4, 0.02, 1), hop = Math.abs(Math.sin(this.t * 7 + c.ph)) * c.v / c.base; c.m.position.set(c.u, hop * 0.05, z); c.m.rotation.y = c.d * PI / 2; c.m.scale.setScalar(k); O.position.set(c.u, 0.03, z); O.rotation.set(0, PI / 2, 0); O.scale.set(2.7 * k, 1, (c.len + 1) * k); O.updateMatrix(); this.blob.setMatrixAt(i, O.matrix);
+      const bend = c.u > l - 5 && c.u < l + PI * LANE || c.u > lap - PI * LANE - 5; let want = bend ? 3.2 : c.base; for (const o of this.cars) { const f = mod(o.u - c.u, lap) - (c.len + o.len) / 2; if (o !== c && f < 9) want = Math.min(want, Math.max(0, (f - 1.4) * 1.6)); }
+      want = yields(c, ped, want); c.v += clamp(want - c.v, -14 * dt, 5 * dt); if (stuck(c, ped, dt)) c.v = 0; c.u = mod(c.u + c.v * dt, lap); this.place(c, w);
+      const hop = Math.abs(Math.sin(this.t * 7 + c.ph)) * c.v / c.base; c.m.position.set(c.x, hop * 0.05, c.z); c.m.rotation.y = Math.atan2(c.hx, c.hz); O.position.set(c.x, 0.03, c.z); O.rotation.set(0, c.m.rotation.y, 0); O.scale.set(2.7, 1, c.len + 1); O.updateMatrix(); this.blob.setMatrixAt(i, O.matrix);
     }); this.blob.instanceMatrix.needsUpdate = true;
   }
 }

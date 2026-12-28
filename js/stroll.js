@@ -37,7 +37,7 @@ export class Stroll {
     g.ui.banner(tr('Tu torre se queda aquí'), tr('Y te da dinero aunque no juegues'), 'level'); this.after(2, () => { w.unlock(); end(); if (w.next < 0 && w.front < 0) g.ui.banner(tr('La ciudad es tuya'), tr('Entera. De punta a punta'), 'level'); });
   }
   bought() { // pagado: la puerta salta por los aires y el jefe cae en la plaza
-    const g = this.g, w = this.town, i = w.next, { x, z, dx, dz } = w.lot, Z = w.build(), X = x + dx * 3.6, Y = z + dz * 3.6; g.save.d.city.paid = 0; g.save.write(); g.shake = 1; audio.play('buy', 2); audio.play('boom'); audio.play('crash'); audio.play('win'); buzz([60, 40, 60, 40, 160]); this.clear();
+    const g = this.g, w = this.town, i = w.next, { x, z, dx, dz } = w.lot, Z = w.build(), X = x + dx * 2.1, Y = z + dz * 2.1; g.save.d.city.paid = 0; g.save.write(); g.shake = 1; audio.play('buy', 2); audio.play('boom'); audio.play('crash'); audio.play('win'); buzz([60, 40, 60, 40, 160]); this.clear();
     g.fx.burst(X, 1.6, Y, 44, ['#b5763f', '#ff3b30', '#ffd21f', '#ffffff'], 12, 0.45); for (let k = -2; k < 3; k++) g.fx.smoke(X - dz * k * 2.6, 0.5, Y + dx * k * 2.6, 5, '#fff1d8', 5, 1.2); g.fx.ring(X, Y, 12, '#ffd21f', 0.8); this.near = i;
     this.after(0.5, () => this.look(Z.X, Z.Z + 3, 2.1)); g.ui.banner(tr(LANDS[i].th.name), tr('Ya casi es tuya: queda el jefe'), 'level'); this.after(1.1, () => { this.pads3(); g.shake = 0.7; audio.play('boss'); });
   }
@@ -50,7 +50,7 @@ export class Stroll {
   pads3() {
     for (const p of this.pads) this.remove(p); this.pads = []; const w = this.town, c = this.d.city;
     if (this.map) { if (w.front >= 0) this.guard(...w.at(w.front)); return; }
-    if (w.lot && !this.d.city.built) this.pad('lot', w.lot.x, w.lot.z, '#ffd21f', 2.6, { cost: LANDS[w.lot.i].price });
+    if (w.lot && !this.d.city.built) this.pad('lot', w.lot.x, w.lot.z, '#ffd21f', 3.8, { cost: LANDS[w.lot.i].price });
     if (w.front >= 0) { const [X, Z] = w.at(w.front); this.pad('boss', X, Z, '#ff3b30', 4.4, {}); this.guard(X, Z); }
     c.z.forEach((z, i) => { const [X, Z] = w.at(i); if (i) this.pad('again', X, Z, '#ff3b30', 1.7, { i }); if (z.up < UP_MAX) this.pad('up', X + RISE[0], Z + RISE[1], '#4dff7a', 1.45, { i }); this.pad('pile', X + PILE[0], Z + PILE[1], '#38c96b', 0, { i }); });
   }
@@ -80,7 +80,7 @@ export class Stroll {
     return need - v <= 0;
   }
   // Al entrar en los dominios de un sitio sale su nombre, una vez por visita
-  greet() { const g = this.g, w = this.town, o = mood(g.x, g.z); if (o.i && o.t < 0.1) { this.near = -1; return; } if (o.i === this.near || (!o.i && o.r > 40)) return; const old = this.near; this.near = o.i; if (o.i || old > 0) g.ui.banner(tr(LANDS[o.i].th.name), o.i === w.next ? tr('Se vende') : '', 'level'); }
+  greet() { const g = this.g, w = this.town, o = mood(g.x, g.z); if (o.i && o.t < 0.1) { this.near = -1; return; } if (o.i === this.near || (!o.i && o.r > 40)) return; const old = this.near; this.near = o.i; if (o.i || old > 0) g.ui.banner(tr(LANDS[o.i].th.name), o.i === w.next ? tr('Se vende') : o.i < w.m ? '' : tr('Conquista antes {}', tr(LANDS[w.n].th.name)), 'level'); }
   save() { if (this.dirty) { this.dirty = false; this.g.save.write(); } }
 
   update(dt) {
