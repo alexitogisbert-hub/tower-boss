@@ -8,6 +8,7 @@ Juego web 3D para móvil: `index.html`, `css/`, `js/`, `fonts/`, `music/`, `img/
 - Compartir: foto y enlace de reto (`?reto=84`) en `js/share.js`, encuadre de la foto en `shot()` de `js/main.js`
 - Inglés: `js/text.js` (`?lang=en` o `?lang=es` para probar). Lo que falte por traducir lo avisa `node tools/viral.mjs`
 - Contadores anónimos: `js/count.js`. Hay que activar Web Analytics en el panel de Vercel; cada paso sale como una página: `/juega`, `/infinita`, `/termina`, `/repite`, `/comparte`, `/reto`, `/ciudad`, `/zona` (batalla en una zona), `/zona1`… (zona conquistada)
+- Sin internet: `sw.js` guarda el juego entero en el móvil la primera vez que se abre; `build.mjs` le pone la lista de archivos y `js/main.js` lo pone en marcha (en local no actúa) · prueba: `npm run build` y `node tools/offline.mjs`
 - Icono de inicio y pantalla completa: `app.webmanifest` y `APP` en `js/main.js`
 - Música: tres canciones CC0 en `music/` (autores en `music/LICENCIAS.txt`); volumen `VOL` y cambios en `js/audio.js` · ajustes de música y sonidos: `#opts` en `index.html` · prueba: `node tools/music.mjs`
 - Viento y cajas fuertes: `js/hazards.js` · celebración al ganar: `js/party.js` · logo: modelo en `tools/logo/modelo.py` (Blender) y montaje en `tools/logo/icono.py`; original en `tools/logo/logo-1024.png` · imagen al compartir: `img/portada.jpg`

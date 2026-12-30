@@ -184,4 +184,6 @@ async function boot() {
   $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 380); requestAnimationFrame(t => { prev = t; frame(t); });
   if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__dev = { cfg, map, game, world, town, app, save, ui, renderer, scene, cam, camera, draw, pause: v => { paused = v; }, audio };
 }
-boot().catch(e => { console.error(e); $('loadT').textContent = t('No se pudo iniciar el juego. Recarga la página para volver a intentarlo.'); });
+// Sin internet: lo guarda todo sw.js, y solo en la web montada con build.mjs (dentro de otra página no se puede)
+const offline = async () => { if (typeof BUILT === 'undefined' || top !== self || !navigator.serviceWorker) return; await navigator.serviceWorker.register('/sw.js'); (await navigator.serviceWorker.ready).active.postMessage('music'); };
+boot().then(() => { offline().catch(() => {}); }).catch(e => { console.error(e); $('loadT').textContent = t('No se pudo iniciar el juego. Recarga la página para volver a intentarlo.'); });
