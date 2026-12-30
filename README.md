@@ -23,7 +23,7 @@ Juego web 3D para móvil: `index.html`, `css/`, `js/`, `fonts/`, `music/`, `img/
 - Portadores: `CARRIERS` en `js/config.js` (`perk` es lo que se lee en la tarjeta; `tips`, `guard`, `speed`, `light` y `firm`, lo que hace; no cuentan en la Torre infinita) · latigazo: `WHIP` en `js/config.js` y `updateWhip` en `js/game.js` · prueba: `node tools/rules.mjs` y `node tools/whip.mjs`
 - Física de la torre: `js/tower.js` · banco de pruebas: `node tools/physics.mjs`
 - Prueba de recorrido con toques: `node tools/e2e.mjs <carpeta de capturas>`
-- Diseño en 8 tamaños de móvil: `node tools/mobile.mjs` · zoom en vertical: `WIDE` en `js/main.js`
+- Diseño en 24 pantallas, de móviles diminutos a tabletas, con muescas y barras del navegador: `node tools/mobile.mjs` (o solo algunas: `node tools/mobile.mjs 0,8`; `LANG2=en` para el inglés) · las de menos de 360 de lado corto se encogen enteras: primer `<script>` tras `viewport` en `index.html` · zoom en vertical: `WIDE` en `js/main.js`
 - Partidas simuladas: `node tools/balance.mjs "$(cat tools/set.json)" 6`
 - Reglas de niveles, negocios y mejoras: `node tools/rules.mjs`
 - Progreso simulado de muchas partidas: `node tools/career.mjs 0.3,0.6,1 26`

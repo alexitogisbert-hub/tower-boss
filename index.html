@@ -18,6 +18,9 @@
 <meta property="og:locale" content="es_ES">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<script>/* Pantallas diminutas: se dibuja como si el lado corto midiera 360 y se encoge todo a la vez. El resto de móviles no lo nota */
+(() => { const a = Math.min(screen.width, screen.height), b = Math.max(screen.width, screen.height), up = matchMedia('(orientation: portrait)'); if (a >= 360 || !matchMedia('(pointer: coarse)').matches) return;
+  const fit = () => { document.querySelector('meta[name=viewport]').content = 'width=' + (up.matches ? 360 : Math.round(b * 360 / a)) + ',user-scalable=no,viewport-fit=cover'; }; fit(); up.addEventListener('change', fit); })();</script>
 <meta name="theme-color" content="#7fdcd6">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">

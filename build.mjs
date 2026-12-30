@@ -21,5 +21,5 @@ html = swap(html, '<link rel="stylesheet" href="css/style.css">', `<style>${css.
 writeFileSync(OUT + '/index.html', html); cpSync('app.webmanifest', OUT + '/app.webmanifest'); cpSync('img', OUT + '/img', { recursive: true, filter: f => !f.endsWith('logo.webp') });
 // Lo que se guarda en el móvil para jugar sin internet
 const list = 'GAME = ' + JSON.stringify(['/' + main, '/' + logo, ...fonts.map(([, u]) => '/' + u)]) + ', MUSIC = ' + JSON.stringify(songs);
-writeFileSync(OUT + '/sw.js', (await transform(swap(read('sw.js').toString(), 'GAME = [], MUSIC = []', list), { minify: true, target: 'es2022', charset: 'utf8' })).code);
+writeFileSync(OUT + '/sw.js', (await transform(swap(read('sw.js').toString(), 'GAME = [], MUSIC = []', list), { minify: true, target: 'es2022', charset: 'utf8' })).code + '//' + createHash('sha256').update(html).digest('hex').slice(0, 10));   // la huella de la página: si solo cambia el diseño, también se guarda de nuevo
 console.log(readdirSync(FILES).join('\n'));
